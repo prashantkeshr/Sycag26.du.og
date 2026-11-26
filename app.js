@@ -8,7 +8,7 @@
 const app = (() => {
 
   /* ─────────────── CONSTANTS ─────────────── */
-  const VERSION     = 'v14';
+  const VERSION     = 'v15';
   const MESH_VER    = 'v12';   // mesh protocol version — stable across app versions so all clients can connect
   const CHUNK_SIZE  = 64 * 1024;    // 64 KB — safe MTU across all mobile browsers
   const BUFFER_HIGH = 256 * 1024;   // 256 KB backpressure threshold
@@ -180,7 +180,7 @@ const app = (() => {
     ctx.clearRect(0, 0, size, size);
     ctx.fillStyle = color;
     ctx.beginPath(); ctx.arc(size/2, size/2, size/2, 0, Math.PI*2); ctx.fill();
-    ctx.font = `${size*.52}px sans-serif`;
+    ctx.font = `${size*.42}px sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(emoji, size/2, size/2 + size*.04);
   }
