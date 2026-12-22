@@ -1,6 +1,6 @@
 import { hub, known } from '../app.js';
 import { h, icon, esc, dialog, toast, copyText } from './dom.js';
-import { qrSvg, scanWith } from './dialogs.js';
+import { qrSvg, scanInline } from './dialogs.js';
 import { decodePayload, looksLikePayload } from '../core/qrpair.js';
 
 // Pair two devices with no internet: one shows a code, the other scans it and shows a reply code,
@@ -8,8 +8,8 @@ import { decodePayload, looksLikePayload } from '../core/qrpair.js';
 
 export function openQrPair() {
   const box = h('div.qrp');
-  let done = false, watch = null;
-  const d = dialog({ title: 'Pair without internet', body: box, wide: true, onClose: () => { hub.qrCancel(); if (watch) hub.off('link:state', watch); } });
+  let done = false, watch = null, scanner = null;
+  const d = dialog({ title: 'Pair without internet', body: box, wide: true, onClose: () => { scanner?.stop(); hub.qrCancel(); if (watch) hub.off('link:state', watch); } });
 
   const step = (...nodes) => { box.innerHTML = ''; box.append(...nodes); };
   const qrCard = (payload, caption) => h('div.qrp-card', null,
@@ -41,20 +41,19 @@ export function openQrPair() {
     let offer;
     try { offer = await hub.qrOffer(); } catch (e) { fail(e); return start(); }
     const reply = async text => {
+      scanner?.stop(); scanner = null;
       try { const id = await hub.qrFinish(text); step(h('div.qrp-wait', { html: `${icon('wifi')}<b>Connecting…</b><span>Keep both devices close and on the same Wi-Fi.</span>` })); untilConnected(id); }
       catch (e) { fail(e); }
     };
+    const isReply = async t => (looksLikePayload(t) && (await decodePayload(t))?.t === 'answer') ? t : null;
+    scanner = scanInline(isReply, reply, { hint: 'Waiting for the other device. Their reply code is read here automatically.', ratio: '16/10', radius: 14 });
     step(
-      h('h4', null, 'Step 1 of 2: show this to the other device'),
-      qrCard(offer, 'On the other device choose Pair without internet, then Scan their code.'),
+      h('h4', null, 'Let the other device scan this code'),
+      qrCard(offer, 'On the other device choose Pair without internet, then Scan a code. When they show their reply, hold it up to this camera.'),
+      scanner.el,
       h('div.actions', null, copyBtn(offer)),
-      h('div.actions', null, h('button.btn.primary', { onclick: scanReply, html: `${icon('scan-line', 's')}Next: scan their reply` })),
       paste('Reply code', t => reply(t)),
     );
-    function scanReply() {
-      scanWith(async t => (looksLikePayload(t) && (await decodePayload(t))?.t === 'answer') ? t : null, reply,
-        { title: 'Scan their reply', hint: 'Point the camera at the code now showing on the other device.', fallback: 'paste the code' });
-    }
   }
 
   // ── Guest ──
@@ -63,26 +62,21 @@ export function openQrPair() {
       try {
         const { id, reply } = await hub.qrAccept(text);
         step(
-          h('h4', null, 'Step 2 of 2: show this back'),
-          qrCard(reply, 'On the other device tap “Next: scan their reply” and point it here. This closes by itself when you are connected.'),
+          h('h4', null, 'Now show this back'),
+          qrCard(reply, 'Hold this up to the other device’s camera. It is already watching for it. This closes by itself when you are connected.'),
           h('div.actions', null, copyBtn(reply)),
         );
         untilConnected(id);
       } catch (e) { fail(e); }
     };
-    step(
-      h('h4', null, 'Step 1 of 2: scan the code on the other device'),
-      h('div.actions', null, h('button.btn.primary', {
-        onclick: () => scanWith(async t => (looksLikePayload(t) && (await decodePayload(t))?.t === 'offer') ? t : null, accept,
-          { title: 'Scan their code', hint: 'Point the camera at the code on the other device.', fallback: 'paste the code' }),
-        html: `${icon('scan-line', 's')}Open camera` })),
-      paste('Their code', t => accept(t)),
-    );
+    const isOffer = async t => (looksLikePayload(t) && (await decodePayload(t))?.t === 'offer') ? t : null;
+    scanner = scanInline(isOffer, accept, { hint: 'Point the camera at the code on the other device.', fallback: 'paste the code' });
+    step(h('h4', null, 'Scan the code on the other device'), scanner.el, paste('Their code', t => { scanner?.stop(); accept(t); }));
   }
 
   function start() {
     step(
-      h('p.muted', null, 'Use this when there is no internet. Both devices must be on the same Wi-Fi, or one connected to the other’s hotspot. Nothing is sent to any server.'),
+      h('p.muted', null, 'Use this when there is no internet. Both devices must be on the same Wi-Fi, or one connected to the other’s hotspot. Nothing is sent to any server. It takes two quick scans, and the camera opens by itself.'),
       h('div.qrp-choice', null,
         h('button.dev-row', { onclick: host, html: `<span class="mark" style="--sz:40px;border-radius:12px">${icon('qr-code')}</span><span class="grow-t"><b>Show a code</b><small>This device goes first</small></span>${icon('chevron-right', 's')}` }),
         h('button.dev-row', { onclick: guest, html: `<span class="mark" style="--sz:40px;border-radius:12px">${icon('scan-line')}</span><span class="grow-t"><b>Scan a code</b><small>The other device is showing one</small></span>${icon('chevron-right', 's')}` })),

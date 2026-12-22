@@ -81,15 +81,17 @@ export function openScan(onCode) {
 }
 
 // Camera scanner for any kind of code. `parse` turns the scanned text into a result or null to keep looking.
-export function scanWith(parse, onResult, { title = 'Scan a code', hint = 'Point the camera at the QR code.', fallback = 'paste the code' } = {}) {
-  const video = h('video', { playsinline: '', muted: '', autoplay: '', style: 'width:100%;aspect-ratio:1;object-fit:cover;border-radius:18px;background:#000' });
+// A live camera that reads QR codes. Returns { el, stop, status }; `onResult` runs once with the first code `parse` accepts.
+export function scanInline(parse, onResult, { hint = 'Point the camera at the QR code.', fallback = 'paste the code', ratio = '1', radius = 18 } = {}) {
+  const video = h('video', { playsinline: '', muted: '', autoplay: '', style: `width:100%;aspect-ratio:${ratio};object-fit:cover;border-radius:${radius}px;background:#000` });
   const status = h('p.muted', { style: 'text-align:center' }, 'Starting the camera…');
+  const el = h('div.scan-inline', null, video, status);
   let stream, stopped = false, raf = 0;
   const stop = () => { stopped = true; cancelAnimationFrame(raf); stream?.getTracks().forEach(t => t.stop()); };
-  const d = dialog({ title, body: [video, status], onClose: stop });
   (async () => {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      if (stopped) { stop(); return; }
       video.srcObject = stream; await video.play();
       status.textContent = hint;
       const native = 'BarcodeDetector' in window ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
@@ -107,7 +109,7 @@ export function scanWith(parse, onResult, { title = 'Scan a code', hint = 'Point
           }
         } catch { /* frame not ready */ }
         const code = text && await parse(text);
-        if (code) { d.close(); onResult(code); return; }
+        if (code) { stop(); onResult(code); return; }
         raf = requestAnimationFrame(() => setTimeout(tick, 120));
       };
       tick();
@@ -116,6 +118,13 @@ export function scanWith(parse, onResult, { title = 'Scan a code', hint = 'Point
       video.style.display = 'none';
     }
   })();
+  return { el, stop, status };
+}
+
+export function scanWith(parse, onResult, { title = 'Scan a code', ...opts } = {}) {
+  let d;
+  const sc = scanInline(parse, code => { d.close(); onResult(code); }, opts);
+  d = dialog({ title, body: sc.el, onClose: sc.stop });
   return d;
 }
 
