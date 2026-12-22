@@ -194,7 +194,7 @@ export function initSend() {
   for (const e of ['peer:add', 'peer:update', 'peer:remove', 'link:state']) hub.on(e, refresh);
   hub.on('link:state', (id, s) => { if (s === 'connected') hub.linkTo(id)?.connectionKind().then(k => { info(id).path = k; refresh(); }); });
   let lastPanel = 0;
-  xfer.on('update', () => { const n = performance.now(); if (n - lastPanel > 200) { lastPanel = n; renderPanel(); stage.setActivity(activityMap()); } });
+  xfer.on('update', r => { const n = performance.now(); if (n - lastPanel > 200 || r?.status !== 'active') { lastPanel = n; renderPanel(); stage.setActivity(activityMap()); } });
   xfer.on('done', () => { renderPanel(); renderNodes(); });
   let msgT = 0; const soon = () => { clearTimeout(msgT); msgT = setTimeout(renderMessages, 250); };
   chat.on('message', soon); chat.on('unread', soon); chat.on('cleared', soon);
