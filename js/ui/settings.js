@@ -1,4 +1,5 @@
 import { hub, settings } from '../app.js';
+import { trust } from '../core/trust.js';
 import { h, icon, toast } from './dom.js';
 import { mark } from './marks.js';
 import { sounds } from './sound.js';
@@ -64,6 +65,23 @@ export function mount(root) {
     }
   });
 
+  function trustedList() {
+    const box = h('div.trusted-list');
+    const paint = () => {
+      box.innerHTML = '';
+      const all = trust.list();
+      if (!all.length) { box.append(h('div.muted.pad', null, 'No trusted devices yet. Open a connected device and choose “Codes match, trust it” after checking the same code shows on both screens.')); return; }
+      for (const t of all) {
+        const st = trust.check(t.id, hub.linkTo(t.id));
+        box.append(h('div.setting', null,
+          h('div.grow-t', null, h('b', null, t.name), h('small', null, (st === 'ok' ? 'Connected and verified' : st === 'changed' ? 'Identity changed. Check it' : 'Not connected') + ' · trusted ' + new Date(t.since).toLocaleDateString())),
+          h('button.btn.sm.ghost', { onclick: () => { trust.remove(t.id); toast('Trust removed', { ico: 'shield' }); } }, 'Remove')));
+      }
+    };
+    trust.on('change', paint); paint();
+    return box;
+  }
+
   page.append(
     h('header.page-head', null, h('div', null, h('h1', null, 'Settings'), h('p.muted', null, 'Everything is stored on this device.'))),
     section('This device',
@@ -76,10 +94,11 @@ export function mount(root) {
       row('Motion', 'Turn off the animated stage and link effects.', segment('motion', [['auto', 'On'], ['off', 'Off']])),
     ),
     section('Receiving',
-      row('Incoming files', 'Choose whether to confirm each transfer.', segment('autoAccept', [['ask', 'Ask me'], ['paired', 'Paired devices'], ['always', 'Always']])),
+      row('Incoming files', 'Choose whether to confirm each transfer.', segment('autoAccept', [['ask', 'Ask me'], ['paired', 'Trusted devices'], ['always', 'Always']])),
       row('Save automatically', 'Download files as soon as they finish.', toggle('autoSave')),
       row('Bundle several files as a ZIP', 'When saving automatically, a transfer of two or more files becomes one ZIP.', toggle('zipMulti')),
     ),
+    section('Trusted devices', trustedList()),
     section('Clipboard',
       row('Sync clipboard between my devices', 'Text you copy on another device is sent here when you return to this tab, and the other way round. Both devices must turn this on. Clipboards often hold passwords, so leave it off on any device other people use.', toggle('clipSync', async input => {
         if (input.checked) {

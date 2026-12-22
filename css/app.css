@@ -311,3 +311,17 @@ button.member:hover { background: var(--s2); }
 .toast-act { margin-left: 10px; padding: 4px 10px; border-radius: 8px; font-weight: 700; font-size: var(--fs-s); background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
 .waiting { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 18px 8px; }
 .waiting .ico { width: 32px; height: 32px; color: var(--accent); }
+
+/* trusted devices */
+.trust-box { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--s2); border: 1px solid var(--line); }
+.trust-box.ok { border-color: color-mix(in srgb, var(--ok, #34d399) 45%, var(--line)); }
+.trust-box.warn { border-color: color-mix(in srgb, var(--coral, #ff6a45) 60%, var(--line)); }
+.trust-box p { margin: 0; font-size: var(--fs-s); line-height: 1.5; }
+.trust-head { display: flex; gap: 10px; align-items: center; }
+.trust-box.ok .trust-head svg { color: var(--ok, #34d399); }
+.trust-box.warn .trust-head svg { color: var(--coral, #ff6a45); }
+.trust-box .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.trust-code { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 1.5rem; letter-spacing: .12em; text-align: center; padding: 10px; border-radius: 12px; background: var(--bg); border: 1px dashed var(--line); }
+.tbadge { display: inline-flex; vertical-align: -3px; margin-left: 6px; color: var(--ok, #34d399); }
+.tbadge.warn { color: var(--coral, #ff6a45); }
+.trusted-list { display: grid; }

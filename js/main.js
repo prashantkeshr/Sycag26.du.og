@@ -8,6 +8,7 @@ import { activityMap } from './ui/uistate.js';
 import { saveReceived, saveZip, zippable } from './ui/save.js';
 import { sounds } from './ui/sound.js';
 import { formatCode, codeFromLocation } from './core/crypto.js';
+import { trust } from './core/trust.js';
 import { store } from './store.js';
 import { sweepStaleDownloads } from './core/sinks.js';
 
@@ -107,11 +108,17 @@ bus.on('attention', t => attention(t));
 
 xfer.on('incoming', rec => {
   const mode = settings.get('autoAccept');
-  const paired = [...(hub.peers.get(rec.peer)?.rooms || [])].some(c => spaces.find(c)?.paired);
+  const paired = trust.isTrusted(rec.peer, hub.linkTo(rec.peer));
   attention('Incoming files', `${hub.peers.get(rec.peer)?.name || 'A device'} wants to send ${rec.files.length} file(s)`);
   if (mode === 'always' || (mode === 'paired' && paired)) { xfer.accept(rec.x); return; }
   sounds.incoming();
   showIncoming(rec);
+});
+// A device we trust now presents a different identity: someone else may be using its name.
+hub.on('link:verified', id => {
+  if (trust.check(id, hub.linkTo(id)) !== 'changed') return;
+  const name = trust.entry(id)?.name || 'A trusted device';
+  toast(`${name} has a new identity. Check it before sending anything.`, { ico: 'circle-alert', ms: 9000, action: { label: 'Review', fn: () => import('./ui/dialogs.js').then(m => m.openPeerSheet(id, { info: () => ({}) })) } });
 });
 xfer.on('text', t => { sounds.message(); attention('Text received', t.text.slice(0, 80)); showReceivedText(t); });
 xfer.on('done', rec => {
@@ -156,6 +163,7 @@ addEventListener('hashchange', route);
 (async () => {
   renderTop(); paintStrip();
   await sweepStaleDownloads();
+  await hub.initIdentity();
   await bootSpaces();
   route();
   renderTop();

@@ -1,6 +1,7 @@
 import { hub, xfer, settings, spaces } from '../app.js';
 import { shareLink, formatCode, parseCode } from '../core/crypto.js';
 import { formatBytes } from '../core/util.js';
+import { trust } from '../core/trust.js';
 import { h, icon, esc, dialog, toast, copyText, fileIcon } from './dom.js';
 import { mark } from './marks.js';
 
@@ -145,8 +146,28 @@ export function openPeerSheet(peerId, ui) {
       live && row('phone', 'Voice call', 'Talk directly, nothing is recorded', () => { d.close(); import('./call.js').then(m => m.startCall(peerId, false)); }),
       live && row('video', 'Video call', 'Camera, microphone and screen sharing', () => { d.close(); import('./call.js').then(m => m.startCall(peerId, true)); }),
     ),
-    link?.verify && h('div.muted', { style: 'font-size:var(--fs-s);display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--s2)', html: `${icon('fingerprint')}<span>Verification code <b class="mono" style="color:var(--text)">${esc(link.verify)}</b>. It should match on both devices.</span>` }),
+    trustPanel(),
   ];
+  function trustPanel() {
+    const state = trust.check(peerId, link);
+    const reopen = () => { d.close(); openPeerSheet(peerId, ui); };
+    const code = link?.verify && h('span.mono', { style: 'color:var(--text);letter-spacing:.06em;font-size:var(--fs-l, 1.1em)' }, link.verify);
+    const box = (ico, tone, title, text, codeEl, ...btns) => h('div.trust-box.' + tone, null,
+      h('div.trust-head', { html: `${icon(ico)}<b>${esc(title)}</b>` }),
+      text && h('p.muted', null, text),
+      codeEl && h('div.trust-code', null, codeEl),
+      btns.length && h('div.actions', null, ...btns));
+    const yes = label => h('button.btn.sm.primary', { html: `${icon('shield-check', 's')}${label}`, onclick: () => { trust.add(peerId, p.name, link.remoteFp); toast(`${p.name} is now a trusted device`, { ico: 'shield-check' }); reopen(); } });
+    const forget = h('button.btn.sm.ghost', { onclick: () => { trust.remove(peerId); toast('Trust removed', { ico: 'shield' }); reopen(); } }, 'Remove trust');
+    if (state === 'ok') return box('shield-check', 'ok', 'Trusted device', 'This is the same device you verified earlier. Files from it can be accepted automatically if you allow that in Settings.', null, forget);
+    if (state === 'offline') return box('shield-check', 'ok', 'Trusted device', 'Its identity is checked each time it connects.', null, forget);
+    if (state === 'changed') return box('circle-alert', 'warn', 'Identity changed', 'This device uses a different identity than the one you trusted. That happens after it clears its browser data, but it could also be another device using the same name. Compare the code below on both screens before trusting it again.',
+      code, ...(live && link.verify ? [yes('Codes match, trust again')] : []), forget);
+    if (!live || !link?.verify) return null;
+    if (!p.stable) return box('fingerprint', '', 'Verification code', 'This browser cannot keep a device identity, so it cannot be trusted. You can still compare the code to check this connection.', code);
+    return box('fingerprint', '', 'Trust this device?', 'Open Dhurta Sync on the other device and check it shows the same code. If it does, nobody is in the middle of this connection.',
+      code, yes('Codes match, trust it'));
+  }
   const d = dialog({ title: '', body, });
   d.el.querySelector('header h3').remove();
   return d;

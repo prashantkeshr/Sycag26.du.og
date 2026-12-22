@@ -73,6 +73,8 @@ export async function sha256(data) {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', data));
 }
 
+export const fingerprintOf = sdp => (/a=fingerprint:\S+ ([0-9A-F:]+)/i.exec(sdp || '') || [])[1] || '';
+
 // A short code both ends can compare aloud. Derived from the DTLS fingerprints in the
 // two SDPs, so a man-in-the-middle on signalling would produce different codes.
 export async function verificationCode(localSdp, remoteSdp) {

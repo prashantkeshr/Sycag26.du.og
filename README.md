@@ -17,6 +17,7 @@ A space stays paired, so your devices find each other again on every visit.
 - **Transfers** — multiple files and folders, any size, parallel channels, per-block SHA-256 verification, written to disk as they arrive (OPFS, File System Access, or memory fallback). Cancel from either end. If the connection drops, transfers pause and resume from the last verified block once the devices reconnect (up to two minutes).
 - **Chat** — per-device conversations with typing indicator, stored locally.
 - **ZIP:** save a multi-file transfer as one ZIP (store-only, ZIP64 for huge files), by button or automatically.
+- **Trusted devices:** each browser keeps a stable device identity. After you compare the six-digit code on both screens you can trust a device, and it is recognised by that identity from then on. "Trusted devices" auto-accept only works for those, and a trusted device that shows up with a different identity is flagged instead of accepted.
 - **Share target:** on Android and desktop Chrome, install the app and share files, text or links to it from any other app's share sheet.
 - **Clipboard:** send what you last copied from the device sheet, or turn on optional sync between your own devices (off by default; both devices must opt in).
 - **Text and links** — send or paste to send.

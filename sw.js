@@ -1,7 +1,7 @@
 /* Dhurta Sync service worker.
    Pages and scripts are fetched network-first so a new release is picked up immediately;
    the cache is only the offline fallback. Signalling and WebRTC traffic never pass through here. */
-const CACHE = 'dhurta-v13';
+const CACHE = 'dhurta-v14';
 const SHELL = [
   './',
   './index.html',
@@ -16,12 +16,14 @@ const SHELL = [
   './js/store.js',
   './js/core/calls.js',
   './js/core/chat.js',
+  './js/core/cert.js',
   './js/core/clipboard.js',
   './js/core/crypto.js',
   './js/core/hub.js',
   './js/core/opfs-worker.js',
   './js/core/peer.js',
   './js/core/share.js',
+  './js/core/trust.js',
   './js/core/signaling.js',
   './js/core/sinks.js',
   './js/core/transfer.js',

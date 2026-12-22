@@ -1,5 +1,5 @@
 import { Emitter, uid } from './util.js';
-import { verificationCode } from './crypto.js';
+import { verificationCode, fingerprintOf } from './crypto.js';
 
 export const BULK_CHANNELS = 3;
 const LOW_WATER = 1 << 20;        // resume sending below 1 MiB buffered
@@ -16,7 +16,7 @@ const DISCONNECT_GRACE = 6000;
 //   id 0          control (JSON: chat, transfer offers, pings)
 //   id 1..N       bulk (binary file frames, striped for throughput)
 export class PeerLink extends Emitter {
-  constructor({ selfId, remoteId, polite, signal, iceServers, iceTransportPolicy = 'all' }) {
+  constructor({ selfId, remoteId, polite, signal, iceServers, iceTransportPolicy = 'all', certificate = null }) {
     super();
     this.selfId = selfId;
     this.remoteId = remoteId;
@@ -27,6 +27,8 @@ export class PeerLink extends Emitter {
     this.state = 'connecting';
     this.rtt = null;
     this.verify = null;
+    this.remoteFp = null;          // the other device's DTLS fingerprint, for trust pinning
+    this.localFp = null;
     this._signal = signal;
     this._makingOffer = false;
     this._ignoreOffer = false;
@@ -36,7 +38,7 @@ export class PeerLink extends Emitter {
     this._closed = false;
     this._channelsReady = false;
 
-    this.pc = new RTCPeerConnection({ iceServers, iceTransportPolicy, iceCandidatePoolSize: 4, bundlePolicy: 'max-bundle' });
+    this.pc = new RTCPeerConnection({ iceServers, iceTransportPolicy, iceCandidatePoolSize: 4, bundlePolicy: 'max-bundle', ...(certificate ? { certificates: [certificate] } : {}) });
     this.pc.onicecandidate = ({ candidate }) => {
       if (candidate) this._signal({ t: 'ice', c: candidate.toJSON() });
     };
@@ -64,8 +66,8 @@ export class PeerLink extends Emitter {
     this.ctl = this.pc.createDataChannel('ctl', { negotiated: true, id: 0, ordered: true });
     this.ctl.onopen = () => {
       this._lastPong = Date.now();
-      this._setState('connected');
       this.updateVerification();
+      this._setState('connected');
     };
     this.ctl.onclose = () => { if (!this._closed) this._fail('channel closed'); };
     this.ctl.onmessage = e => this._onCtl(e.data);
@@ -122,7 +124,9 @@ export class PeerLink extends Emitter {
 
   async updateVerification() {
     const l = this.pc.localDescription?.sdp, r = this.pc.remoteDescription?.sdp;
-    if (l && r) this.verify = await verificationCode(l, r);
+    this.localFp = fingerprintOf(l) || this.localFp;       // set synchronously so trust checks see it at "connected"
+    this.remoteFp = fingerprintOf(r) || this.remoteFp;
+    if (l && r) { this.verify = await verificationCode(l, r); this.emit('verified'); }
   }
 
   _onConnState() {

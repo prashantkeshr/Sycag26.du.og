@@ -1,4 +1,5 @@
 import { Emitter, uid, ls, detectPlatform } from './util.js';
+import { loadCertificate } from './cert.js';
 import { deriveRoom, generateCode } from './crypto.js';
 import { Signaling } from './signaling.js';
 import { PeerLink } from './peer.js';
@@ -27,6 +28,7 @@ export class Hub extends Emitter {
   constructor() {
     super();
     this.me = loadIdentity();
+    this.cert = null;              // persistent certificate, set by initIdentity()
     this.boot = uid(4);            // changes on every page load, so peers can tell we restarted
     this.rooms = new Map();       // code -> { code, sig, members:Set<id> }
     this.peers = new Map();       // id -> { id, name, kind, os, browser, rooms:Set, lastSeen, state }
@@ -36,6 +38,8 @@ export class Hub extends Emitter {
     this._housekeeping = setInterval(() => this._housekeep(), 5000);
     addEventListener('pagehide', () => this.shutdown());
   }
+
+  async initIdentity() { this.cert = await loadCertificate(); return !!this.cert; }
 
   setName(name) {
     this.me.name = name.trim().slice(0, 32) || this.me.name;
@@ -85,7 +89,7 @@ export class Hub extends Emitter {
 
   _hello(entry, to, isReply) {
     const m = this.me;
-    entry.sig.send({ t: 'hello', f: m.id, to, b: this.boot, r: isReply ? 1 : 0, name: m.name, kind: m.kind, os: m.os, browser: m.browser });
+    entry.sig.send({ t: 'hello', f: m.id, to, b: this.boot, st: this.cert ? 1 : 0, r: isReply ? 1 : 0, name: m.name, kind: m.kind, os: m.os, browser: m.browser });
   }
 
   _onSignal(entry, m) {
@@ -114,7 +118,7 @@ export class Hub extends Emitter {
       clearTimeout(this._retry.get(m.f)?.timer); this._retry.delete(m.f);
     }
     if (m.b) p.boot = m.b;
-    Object.assign(p, { name: m.name, kind: m.kind, os: m.os, browser: m.browser, lastSeen: Date.now() });
+    Object.assign(p, { name: m.name, kind: m.kind, os: m.os, browser: m.browser, stable: !!m.st, lastSeen: Date.now() });
     p.rooms.add(entry.code);
     entry.members.add(m.f);
     if (!m.r) this._hello(entry, m.f, true);
@@ -151,7 +155,7 @@ export class Hub extends Emitter {
     const polite = this.me.id > id;
     link = new PeerLink({
       selfId: this.me.id, remoteId: id, polite, iceServers: this.iceServers,
-      iceTransportPolicy: ls.get('relayOnly') ? 'relay' : 'all',
+      iceTransportPolicy: ls.get('relayOnly') ? 'relay' : 'all', certificate: this.cert,
       signal: msg => {
         const via = this._routeVia(id);
         via?.sig.send({ t: 'rtc', f: this.me.id, to: id, s: link.session, m: msg });
@@ -166,6 +170,7 @@ export class Hub extends Emitter {
       if (s === 'connected') this._retry.delete(id);
       this.emit('link:state', id, s);
     });
+    link.on('verified', () => this.emit('link:verified', id));
     link.on('ctl', m => this.emit('link:ctl', id, m));
     link.on('frame', (buf, ch) => this.emit('link:frame', id, buf, ch));
     link.on('rtt', ms => this.emit('link:rtt', id, ms));
