@@ -147,6 +147,7 @@ export class LinkStage {
 
     // glow beneath "me"
     const me = proj(0, 0, 0);
+    if (![me.x, me.y, me.s].every(Number.isFinite)) return;      // zero-size canvas (hidden or resizing)
     const g = ctx.createRadialGradient(me.x, me.y, 0, me.x, me.y, 300 * me.s);
     g.addColorStop(0, P.accent + '33'); g.addColorStop(1, P.accent + '00');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(me.x, me.y, 300 * me.s, 0, TAU); ctx.fill();

@@ -55,6 +55,8 @@ export class TransferManager extends Emitter {
   async sendFiles(peerId, fileList) {
     const files = [...fileList].filter(f => f && f.size >= 0);
     if (!files.length) return null;
+    // The link reports "connected" a moment before its channels can carry data.
+    for (let i = 0; i < 40 && this.hub.linkTo(peerId) && !this.hub.linkTo(peerId).open; i++) await new Promise(r => setTimeout(r, 125));
     const link = this.hub.linkTo(peerId);
     if (!link?.open) throw new Error('Not connected to this device yet');
     const x = uid(6), n = ++this._n;

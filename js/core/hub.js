@@ -21,10 +21,13 @@ function loadIdentity() {
 
 // Owns the device identity, the rooms this device is listening in, who is present in
 // them, and one PeerLink per remote device. UI and transfer layers only talk to the hub.
+const CONNECT_TIMEOUT = 20000;
+
 export class Hub extends Emitter {
   constructor() {
     super();
     this.me = loadIdentity();
+    this.boot = uid(4);            // changes on every page load, so peers can tell we restarted
     this.rooms = new Map();       // code -> { code, sig, members:Set<id> }
     this.peers = new Map();       // id -> { id, name, kind, os, browser, rooms:Set, lastSeen, state }
     this.links = new Map();       // id -> PeerLink
@@ -82,7 +85,7 @@ export class Hub extends Emitter {
 
   _hello(entry, to, isReply) {
     const m = this.me;
-    entry.sig.send({ t: 'hello', f: m.id, to, r: isReply ? 1 : 0, name: m.name, kind: m.kind, os: m.os, browser: m.browser });
+    entry.sig.send({ t: 'hello', f: m.id, to, b: this.boot, r: isReply ? 1 : 0, name: m.name, kind: m.kind, os: m.os, browser: m.browser });
   }
 
   _onSignal(entry, m) {
@@ -104,6 +107,13 @@ export class Hub extends Emitter {
       this.peers.set(m.f, p);
     }
     const changed = isNew || p.name !== m.name;
+    // The other device reloaded or reopened: whatever link we hold belongs to a page that is gone.
+    if (!isNew && m.b && p.boot && p.boot !== m.b) {
+      const old = this.links.get(m.f);
+      if (old) { old.close(); this.links.delete(m.f); }
+      clearTimeout(this._retry.get(m.f)?.timer); this._retry.delete(m.f);
+    }
+    if (m.b) p.boot = m.b;
     Object.assign(p, { name: m.name, kind: m.kind, os: m.os, browser: m.browser, lastSeen: Date.now() });
     p.rooms.add(entry.code);
     entry.members.add(m.f);
@@ -148,6 +158,8 @@ export class Hub extends Emitter {
       },
     });
     this.links.set(id, link);
+    // Safety net: a handshake that never completes (lost offer, dead path) is retried, not left hanging.
+    setTimeout(() => { if (this.links.get(id) === link && link.state === 'connecting') this._onLinkFailed(id, link, 'timeout'); }, CONNECT_TIMEOUT);
     link.on('state', s => {
       const p = this.peers.get(id);
       if (p) { p.state = s; this.emit('peer:update', p); }
