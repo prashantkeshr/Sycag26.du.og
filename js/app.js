@@ -13,6 +13,24 @@ export const chat = new ChatManager(hub);
 export const calls = new CallManager(hub);
 export const bus = new Emitter();
 
+// Everything that passes between two devices lands in their conversation: text sent as a
+// transfer, clipboard sends, and calls.
+xfer.on('text', t => chat.record(t.peer, 'in', t.text, { via: 'text' }));
+xfer.on('text-sent', t => chat.record(t.peer, 'out', t.text, { via: 'text' }));
+calls.on('ended', (c, reason) => {
+  const kind = c.video ? 'Video call' : 'Voice call';
+  const mins = ms => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  let text;
+  if (c.startedAt) text = `${kind} · ${mins(Date.now() - c.startedAt)}`;
+  else if (reason === 'missed') text = `Missed ${kind.toLowerCase()}`;
+  else if (reason === 'noanswer') text = `${kind} · no answer`;
+  else if (reason === 'declined-by-peer') text = `${kind} · declined`;
+  else if (reason === 'declined') text = `Declined ${kind.toLowerCase()}`;
+  else if (reason === 'busy') text = `${kind} · busy`;
+  else return;
+  chat.record(c.peer, c.dir === 'out' ? 'out' : 'in', text, { kind: 'call', video: !!c.video, missed: reason === 'missed' });
+});
+
 // Devices seen before, kept so chats and the device list survive a device going offline.
 export const known = {
   map: ls.get('known') || {},

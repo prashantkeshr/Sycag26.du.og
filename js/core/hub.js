@@ -29,7 +29,7 @@ export class Hub extends Emitter {
     super();
     this.me = loadIdentity();
     this.cert = null;              // persistent certificate, set by initIdentity()
-    this.boot = uid(4);            // changes on every page load, so peers can tell we restarted
+    this.boot = 'T' + Date.now().toString(36).padStart(9, '0') + uid(2);            // changes on every page load, so peers can tell we restarted
     this.rooms = new Map();       // code -> { code, sig, members:Set<id> }
     this.peers = new Map();       // id -> { id, name, kind, os, browser, rooms:Set, lastSeen, state }
     this.links = new Map();       // id -> PeerLink
@@ -112,12 +112,16 @@ export class Hub extends Emitter {
     }
     const changed = isNew || p.name !== m.name;
     // The other device reloaded or reopened: whatever link we hold belongs to a page that is gone.
-    if (!isNew && m.b && p.boot && p.boot !== m.b) {
+    // Launch ids from this version start with "T" and sort by time. Anything else comes from an
+    // older build, which we cannot order, so it never triggers a restart.
+    const ordered = m.b && m.b[0] === 'T';
+    if (ordered && p.boot?.[0] === 'T' && m.b < p.boot) return;   // a late message from an earlier launch of that device
+    if (!isNew && ordered && p.boot && p.boot !== m.b) {
       const old = this.links.get(m.f);
       if (old) { old.close(); this.links.delete(m.f); }
       clearTimeout(this._retry.get(m.f)?.timer); this._retry.delete(m.f);
     }
-    if (m.b) p.boot = m.b;
+    if (ordered) p.boot = m.b;
     Object.assign(p, { name: m.name, kind: m.kind, os: m.os, browser: m.browser, stable: !!m.st, lastSeen: Date.now() });
     p.rooms.add(entry.code);
     entry.members.add(m.f);
@@ -163,7 +167,14 @@ export class Hub extends Emitter {
     });
     this.links.set(id, link);
     // Safety net: a handshake that never completes (lost offer, dead path) is retried, not left hanging.
-    setTimeout(() => { if (this.links.get(id) === link && link.state === 'connecting') this._onLinkFailed(id, link, 'timeout'); }, CONNECT_TIMEOUT);
+    const born = Date.now();
+    const watch = () => {
+      if (this.links.get(id) !== link || link.state !== 'connecting') return;
+      const negotiating = !!link.pc.remoteDescription;            // offer and answer were exchanged; ICE may just be slow
+      if (!negotiating || Date.now() - born > CONNECT_TIMEOUT * 3) this._onLinkFailed(id, link, 'timeout');
+      else setTimeout(watch, 5000);
+    };
+    setTimeout(watch, CONNECT_TIMEOUT);
     link.on('state', s => {
       const p = this.peers.get(id);
       if (p) { p.state = s; this.emit('peer:update', p); }

@@ -14,8 +14,9 @@ const REASONS = {
 };
 
 export function startCall(peer, video) {
-  if (!calls.start) return;
-  calls.start(peer, video).then(ok => { if (!ok && !calls.active) toast('Connect to this device first', { ico: 'circle-alert' }); });
+  if (calls.active) { toast('You are already on a call', { ico: 'phone' }); return; }
+  if (hub.linkTo(peer)?.state !== 'connected') { toast('This device is not connected right now. Wait until it shows Connected, then try again.', { ico: 'circle-alert', ms: 5000 }); return; }
+  calls.start(peer, video);          // permission and device problems are reported by the call manager itself
 }
 
 export function initCalls() {

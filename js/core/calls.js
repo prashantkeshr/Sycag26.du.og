@@ -85,10 +85,18 @@ export class CallManager extends Emitter {
   }
 
   async _getMedia(c) {
-    c.local = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      video: c.video ? { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } : false,
-    });
+    if (!navigator.mediaDevices?.getUserMedia) { const e = new Error('unsupported'); e.name = 'NotSupportedError'; throw e; }
+    const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    try {
+      c.local = await navigator.mediaDevices.getUserMedia({ audio, video: c.video ? { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } : false });
+    } catch (e) {
+      // No usable camera: carry on as a voice call instead of giving up.
+      if (c.video && ['NotFoundError', 'OverconstrainedError', 'NotReadableError'].includes(e?.name)) {
+        c.local = await navigator.mediaDevices.getUserMedia({ audio, video: false });
+        c.video = false;
+        this.emit('error', e.name === 'NotReadableError' ? 'The camera is in use by another app, so this is a voice call.' : 'No camera was found, so this is a voice call.');
+      } else throw e;
+    }
   }
 
   _attach(c) {
@@ -144,7 +152,9 @@ export class CallManager extends Emitter {
 }
 
 function mediaError(e) {
-  if (e?.name === 'NotAllowedError') return 'Microphone or camera access was blocked. Allow it in your browser and try again.';
-  if (e?.name === 'NotFoundError') return 'No microphone or camera was found on this device.';
+  if (e?.name === 'NotAllowedError') return 'The browser blocked the microphone or camera. Click the lock icon next to the address, allow them for this site, then try again.';
+  if (e?.name === 'NotFoundError') return 'No microphone was found on this device.';
+  if (e?.name === 'NotReadableError') return 'The microphone is in use by another app. Close it and try again.';
+  if (e?.name === 'NotSupportedError') return 'Calls need a secure page (https) and a browser that supports them.';
   return 'Could not start the call.';
 }

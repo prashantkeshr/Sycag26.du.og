@@ -19,6 +19,9 @@ export class ChatManager extends Emitter {
     });
   }
 
+  // True only while that conversation is actually on screen.
+  viewing(id) { return this.open === id && location.hash === `#/chat/${id}` && !document.hidden; }
+
   async history(peerId) { return store.all('chat', 'peer', peerId); }
 
   send(peerId, text) {
@@ -29,6 +32,19 @@ export class ChatManager extends Emitter {
     msg.failed = !ok;
     store.put('chat', msg);
     this.emit('message', msg);
+    return msg;
+  }
+
+  // Adds a line to the conversation without sending anything: text that arrived as a transfer,
+  // clipboard sends, and call logs all show up in the thread this way.
+  record(peerId, dir, text, extra = {}) {
+    text = String(text || '').slice(0, 8000);
+    if (!text) return null;
+    const msg = { id: uid(8), peer: peerId, dir, text, at: Date.now(), ...extra };
+    store.put('chat', msg);
+    if (dir === 'in' && extra.kind !== 'call' && !this.viewing(peerId)) this.unread.set(peerId, (this.unread.get(peerId) || 0) + 1);
+    this.emit('message', msg);
+    if (dir === 'in') this.emit('unread');
     return msg;
   }
 
@@ -49,7 +65,7 @@ export class ChatManager extends Emitter {
     const msg = { id: String(m.id), peer: id, dir: 'in', text: String(m.text || '').slice(0, 8000), at: Date.now() };
     clearTimeout(this.typing.get(id)); this.typing.delete(id);
     store.put('chat', msg);
-    if (this.open !== id || document.hidden) this.unread.set(id, (this.unread.get(id) || 0) + 1);
+    if (!this.viewing(id)) this.unread.set(id, (this.unread.get(id) || 0) + 1);
     this.emit('message', msg);
     this.emit('unread');
   }

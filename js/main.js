@@ -1,9 +1,10 @@
-import { hub, xfer, chat, clip, settings, spaces, bus, apply, bootSpaces } from './app.js';
+import { hub, xfer, chat, clip, settings, spaces, bus, apply, bootSpaces, known } from './app.js';
 import { LinkStrip, refreshPalette } from './ui/fields.js';
 import { installSprite, icon, esc, h, toast, copyText } from './ui/dom.js';
 import { mark } from './ui/marks.js';
 import { initSend } from './ui/send.js';
-import { openPairDialog, showIncoming, showReceivedText, joinWithCode } from './ui/dialogs.js';
+import { openPairDialog, showIncoming, joinWithCode } from './ui/dialogs.js';
+import { fileLabel } from './ui/convo.js';
 import { activityMap } from './ui/uistate.js';
 import { saveReceived, saveZip, zippable } from './ui/save.js';
 import { sounds } from './ui/sound.js';
@@ -106,13 +107,31 @@ function attention(title, body) {
 addEventListener('focus', () => { document.title = 'Dhurta Sync'; });
 bus.on('attention', t => attention(t));
 
+const viewingChat = id => chat.viewing(id);
+const nameOfPeer = id => hub.peers.get(id)?.name || known.map[id]?.name || 'A device';
+const openChat = id => { location.hash = `#/chat/${id}`; };
+
 xfer.on('incoming', rec => {
   const mode = settings.get('autoAccept');
   const paired = trust.isTrusted(rec.peer, hub.linkTo(rec.peer));
-  attention('Incoming files', `${hub.peers.get(rec.peer)?.name || 'A device'} wants to send ${rec.files.length} file(s)`);
-  if (mode === 'always' || (mode === 'paired' && paired)) { xfer.accept(rec.x); return; }
+  const inChat = viewingChat(rec.peer);
+  if (!inChat) { chat.unread.set(rec.peer, (chat.unread.get(rec.peer) || 0) + 1); chat.emit('unread'); }
+  attention('Incoming files', `${nameOfPeer(rec.peer)} wants to send ${rec.files.length} file(s)`);
+  if (mode === 'always' || (mode === 'paired' && paired)) {
+    xfer.accept(rec.x);
+    if (!inChat) toast(`${nameOfPeer(rec.peer)} is sending ${fileLabel(rec.files)}`, { ico: 'download', action: { label: 'Open', fn: () => openChat(rec.peer) } });
+    return;
+  }
   sounds.incoming();
-  showIncoming(rec);
+  if (!inChat) showIncoming(rec);            // inside the chat the Download button is already there
+});
+
+// A message from anywhere (text, clipboard, a text sent as a transfer) alerts you and links to the chat.
+chat.on('message', m => {
+  if (m.dir !== 'in' || m.kind === 'call' || viewingChat(m.peer)) return;
+  sounds.message();
+  attention(`Message from ${nameOfPeer(m.peer)}`, m.text.slice(0, 80));
+  toast(`${nameOfPeer(m.peer)}: ${m.text.slice(0, 70)}`, { ico: 'message-square', ms: 6000, action: { label: 'Open', fn: () => openChat(m.peer) } });
 });
 // A device we trust now presents a different identity: someone else may be using its name.
 hub.on('link:verified', id => {
@@ -120,7 +139,6 @@ hub.on('link:verified', id => {
   const name = trust.entry(id)?.name || 'A trusted device';
   toast(`${name} has a new identity. Check it before sending anything.`, { ico: 'circle-alert', ms: 9000, action: { label: 'Review', fn: () => import('./ui/dialogs.js').then(m => m.openPeerSheet(id, { info: () => ({}) })) } });
 });
-xfer.on('text', t => { sounds.message(); attention('Text received', t.text.slice(0, 80)); showReceivedText(t); });
 xfer.on('done', rec => {
   sounds.done();
   if (rec.dir === 'in' && settings.get('autoSave')) (settings.get('zipMulti') && zippable(rec) ? saveZip(rec) : saveReceived(rec));

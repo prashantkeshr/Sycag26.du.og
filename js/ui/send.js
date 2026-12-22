@@ -1,13 +1,14 @@
-import { hub, xfer, spaces, bus } from '../app.js';
+import { hub, xfer, spaces, bus, chat, known } from '../app.js';
+import { lastByPeer } from './convo.js';
 import { formatBytes, formatRate, formatEta } from '../core/util.js';
-import { h, icon, esc, ringSvg, fileIcon } from './dom.js';
+import { h, icon, esc, ringSvg, fileIcon, timeAgo } from './dom.js';
 import { mark } from './marks.js';
 import { LinkStage } from './fields.js';
 import { buildPair, connectedPeers, openPeerSheet, pathLabel, pickPeer, sendFiles, showIncoming, openPairDialog } from './dialogs.js';
 import { info, activityMap, totals } from './uistate.js';
 import { saveReceived, saveZip, zippable } from './save.js';
 
-let stage, nodesEl, pairEl, panelEl, sparkCanvas, speedEl, xferEl, devEl, handleEl;
+let stage, nodesEl, pairEl, panelEl, sparkCanvas, speedEl, xferEl, devEl, handleEl, msgSec, msgEl;
 const samples = new Array(60).fill(0);
 
 export function xferRow(rec) {
@@ -47,6 +48,24 @@ function renderPanel() {
     const live = hub.linkTo(p.id)?.state === 'connected', i = info(p.id);
     return `<button class="dev-row" data-peer="${p.id}">${mark(p.id, p.kind, 38)}<span class="grow-t"><b>${esc(p.name)}</b><small>${live ? ['Connected', pathLabel(i.path)].filter(Boolean).join(' · ') : 'Connecting…'}</small></span><span class="dot ${live ? 'on' : 'warn'}"></span></button>`;
   }).join('') : `<div class="empty">${icon('satellite-dish')}<span><b>No devices yet</b><br>Scan the code or enter it on another device.</span></div>`;
+}
+
+// Recent conversations on the dashboard. Each row is a real link into that chat.
+let msgBusy = false;
+async function renderMessages() {
+  if (msgBusy || !msgEl) return;
+  msgBusy = true;
+  try {
+    const last = await lastByPeer();
+    const rows = [...last.entries()].map(([id, e]) => ({ id, e, un: chat.unread.get(id) || 0, p: hub.peers.get(id) || known.map[id] })).filter(r => r.p)
+      .sort((a, b) => (b.un > 0) - (a.un > 0) || b.e.at - a.e.at).slice(0, 4);
+    msgSec.hidden = !rows.length;
+    msgEl.innerHTML = rows.map(r => {
+      const live = hub.linkTo(r.id)?.state === 'connected';
+      const prev = (r.e.dir === 'out' ? 'You: ' : '') + r.e.text;
+      return `<a class="msg-row${r.un ? ' unread' : ''}" href="#/chat/${r.id}">${mark(r.id, r.p.kind, 38)}<span class="grow-t"><b>${esc(r.p.name)}</b><small>${esc(prev)}</small></span><span class="conv-meta"><small>${timeAgo(r.e.at)}</small>${r.un ? `<span class="count">${r.un > 9 ? '9+' : r.un}</span>` : `<span class="dot ${live ? 'on' : ''}"></span>`}</span></a>`;
+    }).join('');
+  } finally { msgBusy = false; }
 }
 
 function drawSpark() {
@@ -146,7 +165,9 @@ export function initSend() {
   handleEl = h('button.handle', { 'aria-label': 'Toggle activity', onclick: () => panelEl.classList.toggle('open'), html: `<span style="display:flex;align-items:center;justify-content:space-between;height:100%"><span class="hs"></span>${icon('chevron-down', 's')}</span>` });
   speedEl = h('div.speed'); sparkCanvas = h('canvas.spark');
   xferEl = h('div'); devEl = h('div.dev-list');
+  msgEl = h('div.msg-list'); msgSec = h('section.msg-card', { hidden: '' }, h('h3', null, 'Messages', h('a.btn.ghost.sm', { href: '#/chat' }, 'All chats')), msgEl);
   panelEl.append(handleEl,
+    msgSec,
     h('section', null, h('h3', null, 'Throughput'), speedEl, sparkCanvas),
     h('section.grow', null, h('div.scroll', null,
       h('h3', null, 'Transfers', h('button.btn.ghost.sm', { onclick: () => { xfer.clearFinished(); renderPanel(); }, html: 'Clear' })), xferEl,
@@ -167,6 +188,11 @@ export function initSend() {
   let lastPanel = 0;
   xfer.on('update', () => { const n = performance.now(); if (n - lastPanel > 200) { lastPanel = n; renderPanel(); stage.setActivity(activityMap()); } });
   xfer.on('done', () => { renderPanel(); renderNodes(); });
+  let msgT = 0; const soon = () => { clearTimeout(msgT); msgT = setTimeout(renderMessages, 250); };
+  chat.on('message', soon); chat.on('unread', soon); chat.on('cleared', soon);
+  xfer.on('update', r => { if (r.status !== 'active') soon(); });
+  for (const e of ['peer:add', 'peer:update', 'link:state']) hub.on(e, soon);
+  renderMessages();
   xfer.on('incoming', rec => { if (document.hidden) bus.emit('attention', 'Incoming files'); });
   bus.on('spaces', renderPair);
   setInterval(() => { samples.push(totals().rate); samples.shift(); drawSpark(); }, 1000);

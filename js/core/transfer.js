@@ -73,10 +73,14 @@ export class TransferManager extends Emitter {
     return rec;
   }
 
+  // The original file behind an outgoing transfer, so the sender's chat can preview it.
+  sourceFile(x, i) { return this._out.get(x)?.files?.[i] || null; }
+
   async sendText(peerId, text) {
     if (!text) return;
     if (new TextEncoder().encode(text).length <= MAX_INLINE_TEXT) {
       this.hub.sendCtl(peerId, { t: 'x-text', x: uid(6), text });
+      this.emit('text-sent', { peer: peerId, text });
       return null;
     }
     const f = new File([text], `text-${Date.now()}.txt`, { type: 'text/plain' });

@@ -326,3 +326,51 @@ button.member:hover { background: var(--s2); }
 .tbadge.warn { color: var(--coral, #ff6a45); }
 .trusted-list { display: grid; }
 .hist-speed { display: block; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* chat: calls, files and media */
+.msg.sys { align-self: center; max-width: 100%; margin-top: 12px; }
+.sys-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: var(--s2); border: 1px solid var(--line); color: var(--muted); font-size: var(--fs-s); }
+.sys-pill b { color: var(--text); font-weight: 500; }
+.sys-pill small { opacity: .7; }
+.msg.sys.missed .sys-pill { border-color: color-mix(in srgb, var(--coral, #ff6a45) 55%, var(--line)); }
+.msg.sys.missed .sys-pill svg { color: var(--coral, #ff6a45); }
+.bubble-copy { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 2px 8px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-s); cursor: pointer; border-radius: 8px; }
+.bubble-copy:hover { color: var(--text); background: var(--s2); }
+.thread-hint { margin: auto; display: flex; gap: 10px; align-items: center; color: var(--muted); max-width: 320px; text-align: center; flex-direction: column; padding: 30px 10px; }
+.chat-thread.drop::after { content: 'Drop to send'; position: absolute; inset: 8px; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 18px; background: color-mix(in srgb, var(--bg) 80%, transparent); color: var(--accent); font-weight: 600; z-index: 5; pointer-events: none; }
+
+.bubble.media { padding: 6px; display: grid; gap: 6px; min-width: min(280px, 70vw); white-space: normal; }
+.xf-img { display: block; padding: 0; border: 0; background: none; border-radius: 12px; overflow: hidden; cursor: zoom-in; }
+.xf-img img { display: block; width: 100%; max-height: 320px; object-fit: cover; }
+.xf-vid { width: 100%; max-height: 320px; border-radius: 12px; background: #000; }
+.xf-aud { display: grid; gap: 6px; }
+.xf-aud audio { width: 100%; height: 36px; }
+.xf-file { display: flex; gap: 12px; align-items: center; padding: 8px 8px 8px 6px; }
+.xf-file .ico { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--accent) 14%, var(--s3, var(--s2))); color: var(--accent); }
+.xf-file b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.xf-file small, .xf-more { color: var(--muted); font-size: var(--fs-s); }
+.xf-more { padding: 0 8px; }
+.xf-foot { display: grid; gap: 6px; padding: 2px 8px 6px; }
+.xf-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.xf-foot:not(:has(.xf-bar)) { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.xf-st { font-size: var(--fs-s); color: var(--muted); display: inline-flex; gap: 6px; align-items: center; font-variant-numeric: tabular-nums; }
+.xf-st.ok { color: var(--ok, #34d399); }
+.xf-st.bad { color: var(--coral, #ff6a45); }
+.xf-btns { display: inline-flex; gap: 6px; }
+.xf-bar { height: 5px; border-radius: 99px; background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; }
+.xf-bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width .25s linear; }
+.xf-bar.paused i { background: var(--muted); }
+.xf-view img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border-radius: 12px; }
+.msg.xf .bubble.media { background: var(--s2); }
+.msg.xf.out .bubble.media { background: color-mix(in srgb, var(--accent) 14%, var(--s2)); }
+
+/* dashboard messages card */
+.msg-card h3 { display: flex; align-items: center; justify-content: space-between; }
+.msg-list { display: grid; gap: 4px; margin-bottom: 18px; }
+.msg-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 14px; color: inherit; text-decoration: none; border: 1px solid transparent; }
+.msg-row:hover, .msg-row:focus-visible { background: var(--s2); border-color: var(--line); }
+.msg-row .grow-t { min-width: 0; }
+.msg-row .grow-t b, .msg-row .grow-t small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-row .grow-t small { color: var(--muted); }
+.msg-row.unread .grow-t b, .msg-row.unread .grow-t small { color: var(--text); }
+.msg-row.unread { background: color-mix(in srgb, var(--accent) 9%, transparent); }
