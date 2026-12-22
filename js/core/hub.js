@@ -1,5 +1,6 @@
 import { Emitter, uid, ls, detectPlatform } from './util.js';
 import { loadCertificate } from './cert.js';
+import { encodePayload, decodePayload } from './qrpair.js';
 import { deriveRoom, generateCode } from './crypto.js';
 import { Signaling } from './signaling.js';
 import { PeerLink } from './peer.js';
@@ -175,6 +176,11 @@ export class Hub extends Emitter {
       else setTimeout(watch, 5000);
     };
     setTimeout(watch, CONNECT_TIMEOUT);
+    this._wire(id, link);
+    return link;
+  }
+
+  _wire(id, link) {
     link.on('state', s => {
       const p = this.peers.get(id);
       if (p) { p.state = s; this.emit('peer:update', p); }
@@ -188,8 +194,83 @@ export class Hub extends Emitter {
     link.on('track', e => this.emit('link:track', id, e));
     link.on('failed', reason => this._onLinkFailed(id, link, reason));
     this.emit('link:new', id, link);
+  }
+
+  // ───────────── Pairing without the internet (QR codes) ─────────────
+  // The offer and answer travel on screens instead of through a broker. ICE servers are left out on
+  // purpose: both devices are on the same network, and gathering then finishes at once.
+
+  _qrLink(remoteId, polite) {
+    const link = new PeerLink({
+      selfId: this.me.id, remoteId, polite, iceServers: [], iceTransportPolicy: 'all', certificate: this.cert,
+      signal: msg => { link.send({ t: 'x-rtc', m: msg }); },     // only useful once the link is open (calls, renegotiation)
+    });
     return link;
   }
+
+  async _qrPayload(link, type) {
+    const pc = link.pc;
+    for (let i = 0; i < 60 && !pc.localDescription; i++) await new Promise(r => setTimeout(r, 50));
+    if (pc.iceGatheringState !== 'complete') {
+      await new Promise(res => {
+        const done = () => { if (pc.iceGatheringState === 'complete') { pc.removeEventListener('icegatheringstatechange', done); res(); } };
+        pc.addEventListener('icegatheringstatechange', done); setTimeout(res, 4000);
+      });
+    }
+    const m = this.me;
+    return encodePayload({ v: 1, t: type, id: m.id, n: m.name, k: m.kind, o: m.os, br: m.browser, b: this.boot, st: this.cert ? 1 : 0, s: pc.localDescription.sdp });
+  }
+
+  _registerQrPeer(o) {
+    let p = this.peers.get(o.id);
+    const isNew = !p;
+    if (isNew) { p = { id: o.id, rooms: new Set(), state: 'idle' }; this.peers.set(o.id, p); }
+    Object.assign(p, { name: o.n || 'Device', kind: o.k, os: o.o, browser: o.br, stable: !!o.st, lastSeen: Date.now() });
+    if (o.b && o.b[0] === 'T') p.boot = o.b;
+    p.rooms.add('qr');
+    this.emit(isNew ? 'peer:add' : 'peer:update', p);
+    return p;
+  }
+
+  // Host, step 1: the code to show.
+  async qrOffer() {
+    this._qrPending?.close();
+    const link = this._qrPending = this._qrLink('pending', false);
+    return this._qrPayload(link, 'offer');
+  }
+
+  // Host, step 2: the code the other device showed back.
+  async qrFinish(text) {
+    const a = await decodePayload(text);
+    const link = this._qrPending;
+    if (!a || a.t !== 'answer') throw new Error('That is not a reply code from another device.');
+    if (!link) throw new Error('Start again: show a code first.');
+    if (a.id === this.me.id) throw new Error('That code is from this device.');
+    this._qrPending = null;
+    this.links.get(a.id)?.close();
+    link.remoteId = a.id;
+    this._registerQrPeer(a);
+    this.links.set(a.id, link);
+    this._wire(a.id, link);
+    await link.handleSignal({ t: 'sdp', d: { type: 'answer', sdp: a.s } });
+    return a.id;
+  }
+
+  // Guest: take the host's code, return the reply code to show.
+  async qrAccept(text) {
+    const o = await decodePayload(text);
+    if (!o || o.t !== 'offer') throw new Error('That is not a code from another device.');
+    if (o.id === this.me.id) throw new Error('That code is from this device.');
+    this.links.get(o.id)?.close();
+    const link = this._qrLink(o.id, true);
+    this._registerQrPeer(o);
+    this.links.set(o.id, link);
+    this._wire(o.id, link);
+    await link.handleSignal({ t: 'sdp', d: { type: 'offer', sdp: o.s } });
+    return { id: o.id, reply: await this._qrPayload(link, 'answer') };
+  }
+
+  qrCancel() { this._qrPending?.close(); this._qrPending = null; }
 
   _onRtc(entry, m) {
     if (!this.peers.has(m.f)) return;
@@ -218,6 +299,7 @@ export class Hub extends Emitter {
     p.state = 'reconnecting';
     this.emit('peer:update', p);
     this.emit('link:failed', id, reason);
+    if (![...p.rooms].some(code => this.rooms.has(code))) return;     // paired by QR and not in a shared space: nothing to retry over
     this._routeVia(id)?.sig.send({ t: 'reset', f: this.me.id, to: id });
     const r = this._retry.get(id) || { n: 0 };
     r.n++;

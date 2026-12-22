@@ -171,6 +171,7 @@ export class PeerLink extends Emitter {
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     if (m.t === 'ping') { this.send({ t: 'pong', ts: m.ts }); this._lastPong = Date.now(); return; }
+    if (m.t === 'x-rtc') { this.handleSignal(m.m); return; }     // renegotiation carried over the link itself (QR-paired devices)
     if (m.t === 'pong') { this.rtt = Math.round(performance.now() - m.ts); this._lastPong = Date.now(); this.emit('rtt', this.rtt); return; }
     this._lastPong = Date.now();
     this.emit('ctl', m);

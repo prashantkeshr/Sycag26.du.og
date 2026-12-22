@@ -374,3 +374,18 @@ button.member:hover { background: var(--s2); }
 .msg-row .grow-t small { color: var(--muted); }
 .msg-row.unread .grow-t b, .msg-row.unread .grow-t small { color: var(--text); }
 .msg-row.unread { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+
+/* pairing without internet */
+.qrp { display: grid; gap: 14px; }
+.qrp h4 { font-size: var(--fs-m, 1rem); }
+.qrp-choice { display: grid; gap: 8px; }
+.qrp-card { display: grid; gap: 10px; justify-items: center; text-align: center; }
+.qr.qr-big-code { width: min(86vw, 420px); aspect-ratio: 1; padding: 14px; border-radius: 18px; background: #fff; display: grid; place-items: center; }
+.qr.qr-big-code svg { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.qrp .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.qrp-paste { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.qrp-paste summary { cursor: pointer; color: var(--muted); }
+.qrp-paste textarea { width: 100%; margin: 10px 0; font-family: var(--font-mono, monospace); font-size: 12px; }
+.qrp-wait { display: grid; gap: 6px; justify-items: center; padding: 26px 10px; text-align: center; color: var(--muted); }
+.qrp-wait svg { color: var(--accent); width: 34px; height: 34px; }
+.qrp-wait b { color: var(--text); }

@@ -8,8 +8,8 @@ import { mark } from './marks.js';
 export const connectedPeers = () => hub.peerList.filter(p => hub.linkTo(p.id)?.state === 'connected');
 export const pathLabel = k => ({ lan: 'Same network', direct: 'Direct', relay: 'Relayed' })[k] || '';
 
-export function qrSvg(text) {
-  const qr = qrcode(0, 'M');
+export function qrSvg(text, level = 'M') {
+  const qr = qrcode(0, level);
   qr.addData(text); qr.make();
   return qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
 }
@@ -40,6 +40,7 @@ export function buildPair() {
     h('button.btn.sm', { onclick: () => copyText(link, 'Link copied'), html: `${icon('link', 's')}Copy link` }),
     canShare && h('button.btn.sm', { onclick: () => navigator.share({ title: 'Dhurta Sync', text: 'Connect your device', url: link }).catch(() => {}), html: `${icon('share-2', 's')}Share` }),
     h('button.btn.sm', { onclick: () => openScan(joinWithCode), html: `${icon('scan-line', 's')}Scan` }),
+    h('button.btn.sm', { onclick: () => import('./qrpair.js').then(m => m.openQrPair()), title: 'Pair on the same Wi-Fi with no internet', html: `${icon('wifi-off', 's')}No internet` }),
   );
   return h('div.pair-body', null,
     h('div.qr', { html: qrSvg(link) }),
@@ -75,16 +76,21 @@ function codeFromScan(text) {
 }
 
 export function openScan(onCode) {
+  return scanWith(codeFromScan, onCode, { title: 'Scan a code', hint: 'Point the camera at the QR code on the other device.', fallback: 'type the code' });
+}
+
+// Camera scanner for any kind of code. `parse` turns the scanned text into a result or null to keep looking.
+export function scanWith(parse, onResult, { title = 'Scan a code', hint = 'Point the camera at the QR code.', fallback = 'paste the code' } = {}) {
   const video = h('video', { playsinline: '', muted: '', autoplay: '', style: 'width:100%;aspect-ratio:1;object-fit:cover;border-radius:18px;background:#000' });
   const status = h('p.muted', { style: 'text-align:center' }, 'Starting the camera…');
   let stream, stopped = false, raf = 0;
   const stop = () => { stopped = true; cancelAnimationFrame(raf); stream?.getTracks().forEach(t => t.stop()); };
-  const d = dialog({ title: 'Scan a code', body: [video, status], onClose: stop });
+  const d = dialog({ title, body: [video, status], onClose: stop });
   (async () => {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
       video.srcObject = stream; await video.play();
-      status.textContent = 'Point the camera at the QR code on the other device.';
+      status.textContent = hint;
       const native = 'BarcodeDetector' in window ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
       if (!native) await loadJsQR();
       const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
@@ -99,13 +105,13 @@ export function openScan(onCode) {
             text = window.jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height)?.data;
           }
         } catch { /* frame not ready */ }
-        const code = text && codeFromScan(text);
-        if (code) { d.close(); onCode(code); return; }
+        const code = text && await parse(text);
+        if (code) { d.close(); onResult(code); return; }
         raf = requestAnimationFrame(() => setTimeout(tick, 120));
       };
       tick();
     } catch (e) {
-      status.textContent = e?.name === 'NotAllowedError' ? 'Camera access was blocked. Allow it in the browser settings, or type the code instead.' : 'No camera is available. Type the code instead.';
+      status.textContent = e?.name === 'NotAllowedError' ? `Camera access was blocked. Allow it in the browser settings, or ${fallback} instead.` : `No camera is available. ${fallback[0].toUpperCase() + fallback.slice(1)} instead.`;
       video.style.display = 'none';
     }
   })();
