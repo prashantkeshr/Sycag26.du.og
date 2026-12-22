@@ -326,6 +326,7 @@ export class TransferManager extends Emitter {
     if (dt > 0.05) {
       const inst = (rec.bytes - rec._lastBytes) / dt;
       rec.speed = rec.speed ? rec.speed * 0.7 + inst * 0.3 : inst;
+      if (rec.speed > (rec.peak || 0)) rec.peak = rec.speed;
       rec._lastBytes = rec.bytes; rec._lastT = now;
     }
     rec.eta = rec.speed > 1 ? (rec.total - rec.bytes) / rec.speed : null;

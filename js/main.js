@@ -128,9 +128,15 @@ xfer.on('done', rec => {
 });
 xfer.on('update', rec => {
   paintStrip();
+  if (rec.status === 'active' && !rec.path && !rec._pathAsked) {       // note which route this transfer takes
+    rec._pathAsked = true;
+    hub.linkTo(rec.peer)?.connectionKind?.().then(k => { rec.path = k; });
+  }
   if (!['done', 'failed', 'cancelled', 'declined'].includes(rec.status) || rec._stored) return;
   rec._stored = true;
+  const secs = rec.startedAt && rec.endedAt ? (rec.endedAt - rec.startedAt) / 1000 : 0;
   store.put('history', {
+    avg: rec.status === 'done' && secs > 0.5 ? rec.total / secs : null, peak: rec.peak || null, path: rec.path || null, secs: Math.round(secs),
     id: rec.x, at: rec.endedAt || Date.now(), dir: rec.dir, peer: rec.peer, peerName: hub.peers.get(rec.peer)?.name || 'Device',
     status: rec.status, error: rec.error, total: rec.total,
     files: rec.files.map(f => ({ name: f.name, size: f.size, type: f.type })),

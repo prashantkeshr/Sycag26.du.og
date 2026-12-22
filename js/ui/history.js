@@ -1,5 +1,6 @@
 import { store } from '../store.js';
 import { formatBytes } from '../core/util.js';
+import { pathLabel } from './dialogs.js';
 import { bus } from '../app.js';
 import { h, icon, esc, dialog, fileIcon, timeAgo } from './dom.js';
 
@@ -32,7 +33,7 @@ export function mount(root) {
       const title = r.files.length === 1 ? first.name : `${first?.name || 'Files'} and ${r.files.length - 1} more`;
       list.append(h('div.hist-row', { html:
         `<span class="hist-ico">${icon(r.dir === 'out' ? 'arrow-up-right' : 'arrow-down-left')}</span>
-         <span class="grow-t"><b>${esc(title)}</b><small>${r.dir === 'out' ? 'To' : 'From'} ${esc(r.peerName)} · ${formatBytes(r.total)} · ${timeAgo(r.at)}</small></span>
+         <span class="grow-t"><b>${esc(title)}</b><small>${r.dir === 'out' ? 'To' : 'From'} ${esc(r.peerName)} · ${formatBytes(r.total)} · ${timeAgo(r.at)}</small>${r.avg ? `<small class="hist-speed">${formatBytes(r.avg)}/s average${r.peak ? ` · peak ${formatBytes(r.peak)}/s` : ''}${r.path ? ` · ${esc(pathLabel(r.path))}` : ''} · ${r.secs}s</small>` : ''}</span>
          <span class="pill ${tone}">${label}</span>` }));
     }
     page.append(list);

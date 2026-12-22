@@ -325,3 +325,4 @@ button.member:hover { background: var(--s2); }
 .tbadge { display: inline-flex; vertical-align: -3px; margin-left: 6px; color: var(--ok, #34d399); }
 .tbadge.warn { color: var(--coral, #ff6a45); }
 .trusted-list { display: grid; }
+.hist-speed { display: block; color: var(--accent); font-variant-numeric: tabular-nums; }
