@@ -121,6 +121,30 @@ export function scanWith(parse, onResult, { title = 'Scan a code', hint = 'Point
 
 // ───────────────────────── Peer sheet ─────────────────────────
 
+// Tapping your own device on the dashboard: who you appear as, and quick ways to connect.
+export function openSelfSheet() {
+  const me = hub.me;
+  const name = h('input.field', { value: me.name, maxlength: '32', 'aria-label': 'Device name' });
+  const save = () => { if (name.value.trim() !== me.name) { hub.setName(name.value); name.value = me.name; toast('Device name updated', { ico: 'check' }); } };
+  name.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+  const n = connectedPeers().length;
+  const d = dialog({
+    title: 'This device',
+    body: [
+      h('div', { style: 'display:flex;gap:14px;align-items:center;margin-bottom:14px' },
+        h('div', { html: mark(me.id, me.kind, 56) }),
+        h('div', { style: 'min-width:0' }, h('h3', null, me.name), h('div.muted', { style: 'font-size:var(--fs-s)' }, [me.os, me.browser].filter(Boolean).join(' · ') || 'This browser'))),
+      h('label.lbl', null, 'Name other devices see'), name,
+      h('p.muted', { style: 'margin-top:12px' }, n ? `Connected to ${n} ${n === 1 ? 'device' : 'devices'}.` : 'Not connected to any device yet.'),
+    ],
+    footer: [
+      h('button.btn', { onclick: () => { save(); d.close(); }, html: 'Save name' }),
+      h('button.btn.primary', { onclick: () => { save(); d.close(); openPairDialog(); }, html: `${icon('plus', 's')}Connect a device` }),
+    ],
+  });
+  return d;
+}
+
 export function openPeerSheet(peerId, ui) {
   const p = hub.peers.get(peerId); if (!p) return;
   const link = hub.linkTo(peerId);

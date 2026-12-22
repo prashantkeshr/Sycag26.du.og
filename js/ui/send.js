@@ -4,7 +4,7 @@ import { formatBytes, formatRate, formatEta } from '../core/util.js';
 import { h, icon, esc, ringSvg, fileIcon, timeAgo } from './dom.js';
 import { mark } from './marks.js';
 import { LinkStage } from './fields.js';
-import { buildPair, connectedPeers, openPeerSheet, pathLabel, pickPeer, sendFiles, showIncoming, openPairDialog } from './dialogs.js';
+import { buildPair, connectedPeers, openPeerSheet, pathLabel, pickPeer, sendFiles, showIncoming, openPairDialog, openSelfSheet } from './dialogs.js';
 import { info, activityMap, totals } from './uistate.js';
 import { saveReceived, saveZip, zippable } from './save.js';
 
@@ -36,7 +36,7 @@ export function xferRow(rec) {
 function renderPanel() {
   const t = totals();
   speedEl.innerHTML = `<b>${formatBytes(t.rate).replace(' ', '</b><span>')}/s</span>`;
-  if (handleEl) handleEl.querySelector('.hs').innerHTML = t.active ? `<b>${formatRate(t.rate)}</b> <span class="muted">· ${t.active} active</span>` : '<span class="muted">No transfers running</span>';
+  if (handleEl) handleEl.querySelector('.hs').innerHTML = t.active ? `<b>${formatRate(t.rate)}</b> <span class="muted">· ${t.active} active</span>` : `<b>${formatRate(t.rate)}</b> <span class="muted">· No transfers running</span>`;
   const items = [...xfer.items.values()].sort((a, b) => {
     const live = r => (['active', 'waiting', 'paused'].includes(r.status) ? 1 : 0);
     return live(b) - live(a) || b.createdAt - a.createdAt;
@@ -162,7 +162,7 @@ function wireDrop() {
 export function initSend() {
   stage = new LinkStage(document.getElementById('stage'), document.getElementById('nodes'));
   nodesEl = document.getElementById('nodes'); pairEl = document.getElementById('pair'); panelEl = document.getElementById('panel');
-  const me = h('div.node.me', null);
+  const me = h('button.node.me', { type: 'button', 'aria-label': 'This device', onclick: openSelfSheet });
   const paintMe = () => { me.innerHTML = `${mark(hub.me.id, hub.me.kind, 78)}<span class="name">You</span><span class="meta">${esc(hub.me.name)}</span>`; };
   paintMe(); nodesEl.append(me); stage.setMeNode(me); bus.on('me', paintMe); hub.on('me', paintMe);
 
