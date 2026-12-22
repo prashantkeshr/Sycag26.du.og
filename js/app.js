@@ -1,0 +1,72 @@
+import { Emitter, ls } from './core/util.js';
+import { Hub } from './core/hub.js';
+import { TransferManager } from './core/transfer.js';
+import { generateCode } from './core/crypto.js';
+import { ChatManager } from './core/chat.js';
+import { refreshPalette } from './ui/fields.js';
+
+export const hub = new Hub();
+export const xfer = new TransferManager(hub);
+export const chat = new ChatManager(hub);
+export const bus = new Emitter();
+
+// Devices seen before, kept so chats and the device list survive a device going offline.
+export const known = {
+  map: ls.get('known') || {},
+  touch(p) {
+    this.map[p.id] = { id: p.id, name: p.name, kind: p.kind, os: p.os, seen: Date.now() };
+    clearTimeout(this._t); this._t = setTimeout(() => { ls.set('known', this.map); bus.emit('known'); }, 400);
+  },
+  forget(id) { delete this.map[id]; ls.set('known', this.map); bus.emit('known'); },
+};
+hub.on('peer:add', p => known.touch(p));
+hub.on('peer:update', p => known.touch(p));
+
+// ── Settings ──
+const DEFAULTS = {
+  theme: 'midnight', accent: 'cyan', scale: 'default', motion: 'auto',
+  sounds: true, notify: false, autoAccept: 'ask', autoSave: false, relayOnly: false, turn: '',
+};
+
+class Settings extends Emitter {
+  constructor() { super(); this.v = { ...DEFAULTS, ...(ls.get('settings') || {}) }; }
+  get(k) { return this.v[k]; }
+  set(k, val) { this.v[k] = val; ls.set('settings', this.v); if (k === 'relayOnly') ls.set('relayOnly', val); this.emit('change', k, val); apply(); }
+}
+export const settings = new Settings();
+
+export function apply() {
+  const r = document.documentElement, s = settings.v;
+  const sysLight = matchMedia('(prefers-color-scheme: light)').matches;
+  r.dataset.theme = s.theme === 'system' ? (sysLight ? 'daylight' : 'midnight') : s.theme;
+  r.dataset.accent = s.accent;
+  r.dataset.scale = s.scale;
+  r.dataset.motion = s.motion === 'off' ? 'off' : 'auto';
+  const meta = document.querySelector('meta[name=theme-color]');
+  if (meta) meta.content = getComputedStyle(r).getPropertyValue('--bg').trim() || '#070b18';
+  refreshPalette();
+}
+
+// ── Spaces: each space is a room code this device listens in ──
+// A space with at least one connected device is kept ("paired") so the devices find each
+// other again on every visit; an unused invite code is just remembered until it is used.
+export const spaces = {
+  list: ls.get('spaces') || [],
+  save() { ls.set('spaces', this.list); bus.emit('spaces'); },
+  find(code) { return this.list.find(s => s.code === code); },
+  add(code, name = 'My devices') {
+    if (!this.find(code)) { this.list.push({ code, name, paired: false, created: Date.now() }); this.save(); }
+    return hub.join(code);
+  },
+  remove(code) { hub.leave(code); this.list = this.list.filter(s => s.code !== code); this.save(); },
+  rename(code, name) { const s = this.find(code); if (s) { s.name = name.trim().slice(0, 40) || s.name; this.save(); } },
+  markPaired(code) { const s = this.find(code); if (s && !s.paired) { s.paired = true; this.save(); } },
+  get invite() { return this.list.find(s => !s.paired) || this.list[0]; },
+  newInvite(name) { const code = generateCode(); this.add(code, name); return code; },
+};
+
+export async function bootSpaces() {
+  if (!spaces.list.length) spaces.list.push({ code: generateCode(), name: 'My devices', paired: false, created: Date.now() });
+  spaces.save();
+  await Promise.all(spaces.list.map(s => hub.join(s.code)));
+}

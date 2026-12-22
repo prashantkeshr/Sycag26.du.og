@@ -1,0 +1,224 @@
+import { hub, xfer, settings, spaces } from '../app.js';
+import { shareLink, formatCode, parseCode } from '../core/crypto.js';
+import { formatBytes } from '../core/util.js';
+import { h, icon, esc, dialog, toast, copyText, fileIcon } from './dom.js';
+import { mark } from './marks.js';
+
+export const connectedPeers = () => hub.peerList.filter(p => hub.linkTo(p.id)?.state === 'connected');
+export const pathLabel = k => ({ lan: 'Same network', direct: 'Direct', relay: 'Relayed' })[k] || '';
+
+export function qrSvg(text) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text); qr.make();
+  return qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+}
+
+export async function joinWithCode(code, name = 'My devices') {
+  if (spaces.find(code)) { toast('You are already in this space', { ico: 'info' }); return; }
+  await spaces.add(code, name);
+  toast(`Joined ${formatCode(code)}. Looking for devices…`, { ico: 'link' });
+}
+
+// ───────────────────────── Pairing card (stage + dialog) ─────────────────────────
+
+export function buildPair() {
+  const space = spaces.invite;
+  if (!space) return h('div');
+  const link = shareLink(space.code);
+  const input = h('input.field', { placeholder: 'Enter a code', maxlength: '9', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'Pairing code' });
+  const go = async () => {
+    const code = parseCode(input.value);
+    if (!code) { toast('Codes have 8 letters and numbers', { ico: 'circle-alert' }); return; }
+    input.value = ''; await joinWithCode(code);
+  };
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  input.addEventListener('input', () => { const c = input.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase(); input.value = c.length > 4 ? `${c.slice(0, 4)}-${c.slice(4, 8)}` : c; });
+
+  const canShare = typeof navigator.share === 'function';
+  const actions = h('div.actions', null,
+    h('button.btn.sm', { onclick: () => copyText(link, 'Link copied'), html: `${icon('link', 's')}Copy link` }),
+    canShare && h('button.btn.sm', { onclick: () => navigator.share({ title: 'Dhurta Sync', text: 'Connect your device', url: link }).catch(() => {}), html: `${icon('share-2', 's')}Share` }),
+    h('button.btn.sm', { onclick: () => openScan(joinWithCode), html: `${icon('scan-line', 's')}Scan` }),
+  );
+  return h('div.pair-body', null,
+    h('div.qr', { html: qrSvg(link) }),
+    h('div', null,
+      h('h2', null, 'Connect a device'),
+      h('p.muted', null, 'Open Dhurta Sync on the other device and scan this, or type the code.'),
+    ),
+    h('div', null,
+      h('div.code', { title: 'Copy code', tabindex: '0', onclick: () => copyText(space.code, 'Code copied'), onkeydown: e => { if (e.key === 'Enter') copyText(space.code, 'Code copied'); } }, formatCode(space.code)),
+      actions,
+    ),
+    h('div.join', null, input, h('button.btn.primary', { onclick: go, html: `Join${icon('arrow-up-right', 's')}` })),
+  );
+}
+
+export function openPairDialog() {
+  return dialog({ title: 'Connect a device', body: buildPair(), wide: true });
+}
+
+// ───────────────────────── Camera scanner ─────────────────────────
+
+let jsqrLoading = null;
+function loadJsQR() {
+  if (window.jsQR) return Promise.resolve();
+  return jsqrLoading ||= new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = 'vendor/jsqr.js'; s.onload = res; s.onerror = rej; document.head.append(s);
+  });
+}
+
+function codeFromScan(text) {
+  const m = /#\/join\/([A-Za-z0-9-]+)/.exec(text);
+  return parseCode(m ? m[1] : text);
+}
+
+export function openScan(onCode) {
+  const video = h('video', { playsinline: '', muted: '', autoplay: '', style: 'width:100%;aspect-ratio:1;object-fit:cover;border-radius:18px;background:#000' });
+  const status = h('p.muted', { style: 'text-align:center' }, 'Starting the camera…');
+  let stream, stopped = false, raf = 0;
+  const stop = () => { stopped = true; cancelAnimationFrame(raf); stream?.getTracks().forEach(t => t.stop()); };
+  const d = dialog({ title: 'Scan a code', body: [video, status], onClose: stop });
+  (async () => {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      video.srcObject = stream; await video.play();
+      status.textContent = 'Point the camera at the QR code on the other device.';
+      const native = 'BarcodeDetector' in window ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
+      if (!native) await loadJsQR();
+      const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+      const tick = async () => {
+        if (stopped) return;
+        let text = null;
+        try {
+          if (native) text = (await native.detect(video))[0]?.rawValue;
+          else if (video.videoWidth) {
+            cv.width = 360; cv.height = Math.round(360 * video.videoHeight / video.videoWidth);
+            cx.drawImage(video, 0, 0, cv.width, cv.height);
+            text = window.jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height)?.data;
+          }
+        } catch { /* frame not ready */ }
+        const code = text && codeFromScan(text);
+        if (code) { d.close(); onCode(code); return; }
+        raf = requestAnimationFrame(() => setTimeout(tick, 120));
+      };
+      tick();
+    } catch (e) {
+      status.textContent = e?.name === 'NotAllowedError' ? 'Camera access was blocked. Allow it in the browser settings, or type the code instead.' : 'No camera is available. Type the code instead.';
+      video.style.display = 'none';
+    }
+  })();
+  return d;
+}
+
+// ───────────────────────── Peer sheet ─────────────────────────
+
+export function openPeerSheet(peerId, ui) {
+  const p = hub.peers.get(peerId); if (!p) return;
+  const link = hub.linkTo(peerId);
+  const live = link?.state === 'connected';
+  const info = ui.info(peerId);
+  const pick = (opts) => { const el = document.getElementById(opts.folder ? 'folderPick' : 'filePick'); el.onchange = () => { if (el.files.length) sendFiles(peerId, [...el.files]); el.value = ''; d.close(); }; el.click(); };
+  const row = (ico, title, sub, fn) => h('button.dev-row', { onclick: fn, html: `<span class="mark" style="--sz:40px;border-radius:12px">${icon(ico)}</span><span class="grow-t"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${icon('chevron-right', 's')}` });
+  const body = [
+    h('div', { style: 'display:flex;gap:14px;align-items:center' },
+      h('div', { html: mark(p.id, p.kind, 56) }),
+      h('div', { style: 'min-width:0' },
+        h('h3', null, p.name),
+        h('div.muted', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:var(--fs-s)' },
+          h('span.dot' + (live ? '.on' : '.warn')), live ? 'Connected' : 'Connecting…',
+          info.path && h('span.badge', null, pathLabel(info.path)),
+          link?.rtt != null && h('span.badge', null, `${link.rtt} ms`)),
+      ),
+    ),
+    h('div.dev-list', null,
+      row('file-up', 'Send files', 'Pick one or more files', () => pick({})),
+      row('folder-open', 'Send a folder', 'Keeps the folder structure', () => pick({ folder: true })),
+      row('type', 'Send text', 'A note, link or snippet', () => { d.close(); openTextDialog(peerId); }),
+      row('message-square', 'Open chat', 'Message this device', () => { d.close(); location.hash = `#/chat/${peerId}`; }),
+    ),
+    link?.verify && h('div.muted', { style: 'font-size:var(--fs-s);display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--s2)', html: `${icon('fingerprint')}<span>Verification code <b class="mono" style="color:var(--text)">${esc(link.verify)}</b>. It should match on both devices.</span>` }),
+  ];
+  const d = dialog({ title: '', body, });
+  d.el.querySelector('header h3').remove();
+  return d;
+}
+
+export function openTextDialog(peerId) {
+  const ta = h('textarea.field', { placeholder: 'Type or paste something to send…', rows: '5' });
+  navigator.clipboard?.readText?.().then(t => { if (t && !ta.value) ta.placeholder = 'Paste to send what you copied…'; }).catch(() => {});
+  const send = h('button.btn.primary', { html: `${icon('send', 's')}Send`, onclick: async () => {
+    const t = ta.value.trim(); if (!t) return;
+    await xfer.sendText(peerId, t); toast('Sent', { ico: 'send' }); d.close();
+  } });
+  const d = dialog({ title: `Send text to ${hub.peers.get(peerId)?.name || 'device'}`, body: ta, footer: [h('button.btn.ghost', { onclick: () => d.close() }, 'Cancel'), send] });
+  return d;
+}
+
+export function showReceivedText({ peer, text }) {
+  const p = hub.peers.get(peer);
+  const isUrl = /^https?:\/\/\S+$/i.test(text.trim());
+  const d = dialog({
+    title: `Text from ${p?.name || 'a device'}`,
+    body: h('div', { class: 'recv-text' }, text),
+    footer: [
+      isUrl && h('a.btn', { href: text.trim(), target: '_blank', rel: 'noopener noreferrer', html: `${icon('external-link', 's')}Open` }),
+      h('button.btn.primary', { html: `${icon('copy', 's')}Copy`, onclick: () => { copyText(text); d.close(); } }),
+    ],
+  });
+}
+
+// ───────────────────────── Incoming transfer ─────────────────────────
+
+export function showIncoming(rec) {
+  const p = hub.peers.get(rec.peer);
+  const checks = new Map();
+  const list = h('div.dev-list', null, ...rec.files.map(f => {
+    const cb = h('input', { type: 'checkbox', checked: '', 'aria-label': `Receive ${f.name}`, style: 'accent-color:var(--accent);width:18px;height:18px' });
+    checks.set(f.i, cb);
+    return h('label.dev-row', { style: 'cursor:pointer' },
+      h('span', { class: 'mark', style: '--sz:36px;border-radius:10px', html: icon(fileIcon(f), 's') }),
+      h('span.grow-t', null, h('b', null, f.rel || f.name), h('small', null, formatBytes(f.size))),
+      rec.files.length > 1 && cb);
+  }));
+  const accept = h('button.btn.recv', { html: `${icon('download', 's')}Accept`, onclick: () => {
+    const want = rec.files.filter(f => checks.get(f.i)?.checked || rec.files.length === 1).map(f => f.i);
+    if (!want.length) return;
+    decided = true; xfer.accept(rec.x, { files: want }); d.close();
+  } });
+  let decided = false;
+  const d = dialog({
+    title: 'Incoming files',
+    body: [
+      h('div', { style: 'display:flex;gap:12px;align-items:center' }, h('div', { html: mark(rec.peer, p?.kind, 44) }),
+        h('div', null, h('b', null, p?.name || 'A device'), h('div.muted', { style: 'font-size:var(--fs-s)' }, `wants to send ${rec.files.length} ${rec.files.length === 1 ? 'file' : 'files'} · ${formatBytes(rec.total)}`))),
+      list,
+    ],
+    footer: [h('button.btn.ghost', { onclick: () => d.close() }, 'Decline'), accept],
+    onClose: () => { if (!decided && xfer.get(rec.x)?.status === 'waiting') xfer.decline(rec.x); },
+  });
+  return d;
+}
+
+// ───────────────────────── Sending ─────────────────────────
+
+export async function sendFiles(peerId, files) {
+  try {
+    await xfer.sendFiles(peerId, files);
+    toast(`Waiting for ${hub.peers.get(peerId)?.name || 'device'} to accept`, { ico: 'send' });
+  } catch (e) { toast(e.message, { ico: 'circle-alert' }); }
+}
+
+export function pickPeer(files) {
+  return new Promise(resolve => {
+    const peers = connectedPeers();
+    if (!peers.length) { toast('Connect a device first', { ico: 'unplug' }); return resolve(null); }
+    if (peers.length === 1) return resolve(peers[0].id);
+    const d = dialog({
+      title: `Send ${files.length} ${files.length === 1 ? 'file' : 'files'} to…`,
+      body: h('div.dev-list', null, ...peers.map(p => h('button.dev-row', { onclick: () => { resolve(p.id); chosen = true; d.close(); }, html: `${mark(p.id, p.kind, 40)}<span class="grow-t"><b>${esc(p.name)}</b><small>${esc(p.os || '')}</small></span>` }))),
+      onClose: () => { if (!chosen) resolve(null); },
+    });
+    let chosen = false;
+  });
+}

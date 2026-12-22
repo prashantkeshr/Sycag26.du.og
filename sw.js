@@ -1,104 +1,63 @@
-/* ============================================================
-   DHURTA Sync — Service Worker (sw.js)
-   Cache-first PWA · Push notification handler
-   ============================================================ */
-
-const CACHE = 'dhurta-v11';
-const CORE_ASSETS = [
+/* Dhurta Sync service worker.
+   Pages and scripts are fetched network-first so a new release is picked up immediately;
+   the cache is only the offline fallback. Signalling and WebRTC traffic never pass through here. */
+const CACHE = 'dhurta-v12';
+const SHELL = [
   './',
   './index.html',
-  './style.css',
-  './app.js?v=11',
   './manifest.json',
-  './sync.png',
-  './sync.svg',
-  './og-image.svg',
-  './robots.txt',
-  './llms.txt',
-  'https://cdn.jsdelivr.net/npm/mqtt@5.3.5/dist/mqtt.min.js',
-  'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js',
-  'https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js',
+  './assets/logo.png',
+  './assets/icon-192.png',
+  './css/app.css',
+  './css/base.css',
+  './css/tokens.css',
+  './js/app.js',
+  './js/main.js',
+  './js/store.js',
+  './js/core/chat.js',
+  './js/core/crypto.js',
+  './js/core/hub.js',
+  './js/core/opfs-worker.js',
+  './js/core/peer.js',
+  './js/core/signaling.js',
+  './js/core/sinks.js',
+  './js/core/transfer.js',
+  './js/core/util.js',
+  './js/ui/chat.js',
+  './js/ui/devices.js',
+  './js/ui/dialogs.js',
+  './js/ui/dom.js',
+  './js/ui/fields.js',
+  './js/ui/history.js',
+  './js/ui/icons-data.js',
+  './js/ui/marks.js',
+  './js/ui/save.js',
+  './js/ui/send.js',
+  './js/ui/settings.js',
+  './js/ui/sound.js',
+  './js/ui/uistate.js',
+  './vendor/mqtt.min.js',
+  './vendor/qrcode.js'
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(CACHE).then(cache => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
-  );
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  if (e.request.url.includes('broker.emqx') ||
-      e.request.url.includes('hivemq') ||
-      e.request.url.includes('mosquitto') ||
-      e.request.url.includes('ntfy.sh')) return;
-
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== location.origin) return;           // fonts and brokers go straight to the network
+  if (url.pathname.endsWith('version.json')) return;
   e.respondWith(
-    caches.match(e.request).then(cached => {
-      if (cached) return cached;
-      return fetch(e.request).then(resp => {
-        if (!resp || resp.status !== 200 || resp.type === 'opaque') return resp;
-        const clone = resp.clone();
-        caches.open(CACHE).then(cache => cache.put(e.request, clone));
-        return resp;
-      });
-    })
+    fetch(req).then(res => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+      return res;
+    }).catch(() => caches.match(req).then(r => r || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
   );
-});
-
-/* ── Push notifications (Web Push / ntfy.sh) ── */
-self.addEventListener('push', e => {
-  let data = {};
-  try { data = e.data.json(); } catch { data = { title: 'Dhurta Sync', body: e.data?.text()||'' }; }
-  const title = data.title || '⚡ Dhurta Sync';
-  const opts = {
-    body:    data.body   || 'You have a new message',
-    icon:    './sync.png',
-    badge:   './sync.png',
-    tag:     data.tag    || 'dhurta',
-    renotify: true,
-    vibrate: [200, 100, 200],
-    data:    { url: data.url || 'https://sync.dhurta.com' },
-    actions: [
-      { action: 'open',    title: 'Open App' },
-      { action: 'dismiss', title: 'Dismiss' },
-    ],
-  };
-  e.waitUntil(self.registration.showNotification(title, opts));
-});
-
-self.addEventListener('notificationclick', e => {
-  e.notification.close();
-  if (e.action === 'dismiss') return;
-  const url = e.notification.data?.url || 'https://sync.dhurta.com';
-  e.waitUntil(
-    clients.matchAll({type:'window', includeUncontrolled:true}).then(cs => {
-      const c = cs.find(c => c.url.includes('sync.dhurta'));
-      if (c) return c.focus();
-      return clients.openWindow(url);
-    })
-  );
-});
-
-/* ── Message from page (e.g. show notification manually) ── */
-self.addEventListener('message', e => {
-  if (e.data?.type === 'SHOW_NOTIFICATION') {
-    self.registration.showNotification(e.data.title || '⚡ Dhurta Sync', {
-      body:    e.data.body || '',
-      icon:    './sync.png',
-      badge:   './sync.png',
-      tag:     e.data.tag || 'dhurta',
-      renotify: true,
-      vibrate: [150, 80, 150],
-      data: { url: 'https://sync.dhurta.com' },
-    });
-  }
 });

@@ -1,0 +1,167 @@
+import { hub, xfer, chat, settings, spaces, bus, apply, bootSpaces } from './app.js';
+import { LinkStrip, refreshPalette } from './ui/fields.js';
+import { installSprite, icon, esc, h, toast } from './ui/dom.js';
+import { mark } from './ui/marks.js';
+import { initSend } from './ui/send.js';
+import { openPairDialog, showIncoming, showReceivedText, joinWithCode } from './ui/dialogs.js';
+import { activityMap } from './ui/uistate.js';
+import { saveReceived } from './ui/save.js';
+import { sounds } from './ui/sound.js';
+import { formatCode, codeFromLocation } from './core/crypto.js';
+import { store } from './store.js';
+import { sweepStaleDownloads } from './core/sinks.js';
+
+installSprite();
+apply();
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', apply);
+
+const ROUTES = [
+  { id: 'send', label: 'Send', icon: 'send' },
+  { id: 'chat', label: 'Chat', icon: 'message-square' },
+  { id: 'devices', label: 'Devices', icon: 'laptop' },
+  { id: 'history', label: 'History', icon: 'history' },
+  { id: 'settings', label: 'Settings', icon: 'settings' },
+];
+const views = {};
+let current = 'send';
+const unread = { chat: 0 };
+
+async function mountView(id) {
+  if (views[id]) return views[id];
+  const el = document.getElementById(`v-${id}`);
+  if (id === 'send') views[id] = initSend();
+  else {
+    try { views[id] = (await import(`./ui/${id}.js`)).mount(el); }
+    catch (e) { console.error(e); el.innerHTML = `<div class="empty" style="margin:auto"><b>This section is not ready yet</b></div>`; views[id] = {}; }
+  }
+  return views[id];
+}
+
+function renderNav() {
+  const item = (r, cls) => {
+    const badge = r.id === 'chat' && unread.chat ? `<span class="count">${unread.chat > 9 ? '9+' : unread.chat}</span>` : '';
+    return `<a class="${cls}" href="#/${r.id}" ${r.id === current ? 'aria-current="page"' : ''} title="${r.label}" aria-label="${r.label}">${icon(r.icon, cls === 'tab' ? '' : 'l')}${cls === 'tab' ? `<span>${r.label}</span>` : ''}${badge}</a>`;
+  };
+  document.getElementById('railNav').innerHTML = ROUTES.slice(0, 4).map(r => item(r, 'rail-btn')).join('');
+  document.getElementById('railFoot').innerHTML = item(ROUTES[4], 'rail-btn');
+  document.getElementById('tabbar').innerHTML = ROUTES.map(r => item(r, 'tab')).join('');
+}
+
+async function route() {
+  const hash = location.hash || '#/send';
+  const join = /^#\/join\/([A-Za-z0-9-]+)/.exec(hash);
+  if (join) { handleJoin(); return; }
+  const id = ROUTES.find(r => hash.startsWith(`#/${r.id}`))?.id || 'send';
+  current = id;
+  for (const r of ROUTES) document.getElementById(`v-${r.id}`).hidden = r.id !== id;
+  renderNav();
+  const v = await mountView(id);
+  v.show?.(hash.split('/')[2]);
+}
+
+async function handleJoin() {
+  const code = codeFromLocation();
+  history.replaceState(null, '', location.pathname + location.search + '#/send');
+  if (code) await joinWithCode(code);
+  else toast('That link has an invalid code', { ico: 'circle-alert' });
+  route();
+}
+
+// ── Top bar ──
+function renderTop() {
+  const connected = hub.peerList.filter(p => hub.linkTo(p.id)?.state === 'connected').length;
+  const sp = spaces.invite;
+  const brokers = [...hub.rooms.values()].reduce((m, r) => Math.max(m, r.sig.connected), 0);
+  const state = !brokers ? 'Reaching network…' : connected ? `${connected} linked` : 'Waiting for a device';
+  const chip = document.getElementById('roomChip');
+  chip.innerHTML = `<span class="dot ${connected ? 'on' : brokers ? 'warn' : ''}"></span><span class="code">${sp ? formatCode(sp.code) : '—'}</span><span class="state">${state}</span>`;
+  const me = document.getElementById('topActions');
+  me.innerHTML = '';
+  me.append(
+    h('button.iconbtn', { 'aria-label': 'Toggle light and dark', onclick: toggleTheme, html: icon(document.documentElement.dataset.theme === 'daylight' ? 'moon' : 'sun') }),
+    h('a.me-chip', { href: '#/settings', 'aria-label': 'Your device', html: `${mark(hub.me.id, hub.me.kind, 32)}<span>${esc(hub.me.name)}</span>` }),
+  );
+}
+function toggleTheme() {
+  const light = document.documentElement.dataset.theme === 'daylight';
+  settings.set('theme', light ? 'midnight' : 'daylight');
+  renderTop();
+}
+document.getElementById('roomChip').addEventListener('click', openPairDialog);
+
+// ── Transfers: incoming prompts, history, notifications ──
+const strip = new LinkStrip(document.getElementById('strip'));
+function paintStrip() {
+  strip.set(hub.peerList.map(p => ({ id: p.id, state: hub.linkTo(p.id)?.state || 'connecting' })), activityMap());
+}
+
+function attention(title, body) {
+  if (document.hidden && settings.get('notify') && 'Notification' in window && Notification.permission === 'granted') {
+    const n = new Notification(title, { body, icon: 'assets/logo.png', tag: 'dhurta' });
+    n.onclick = () => { focus(); n.close(); };
+  }
+  if (document.hidden) document.title = `• ${title}`;
+}
+addEventListener('focus', () => { document.title = 'Dhurta Sync'; });
+bus.on('attention', t => attention(t));
+
+xfer.on('incoming', rec => {
+  const mode = settings.get('autoAccept');
+  const paired = [...(hub.peers.get(rec.peer)?.rooms || [])].some(c => spaces.find(c)?.paired);
+  attention('Incoming files', `${hub.peers.get(rec.peer)?.name || 'A device'} wants to send ${rec.files.length} file(s)`);
+  if (mode === 'always' || (mode === 'paired' && paired)) { xfer.accept(rec.x); return; }
+  sounds.incoming();
+  showIncoming(rec);
+});
+xfer.on('text', t => { sounds.message(); attention('Text received', t.text.slice(0, 80)); showReceivedText(t); });
+xfer.on('done', rec => {
+  sounds.done();
+  if (rec.dir === 'in' && settings.get('autoSave')) saveReceived(rec);
+  else if (rec.dir === 'in') toast(`Received ${rec.files.length > 1 ? rec.files.length + ' files' : rec.files[0].name}`, { ico: 'download' });
+});
+xfer.on('update', rec => {
+  paintStrip();
+  if (!['done', 'failed', 'cancelled', 'declined'].includes(rec.status) || rec._stored) return;
+  rec._stored = true;
+  store.put('history', {
+    id: rec.x, at: rec.endedAt || Date.now(), dir: rec.dir, peer: rec.peer, peerName: hub.peers.get(rec.peer)?.name || 'Device',
+    status: rec.status, error: rec.error, total: rec.total,
+    files: rec.files.map(f => ({ name: f.name, size: f.size, type: f.type })),
+  });
+  if (rec.status === 'failed') sounds.error();
+});
+
+// A space that has connected to someone is kept so the devices find each other again.
+hub.on('link:state', (id, s) => {
+  if (s !== 'connected') return;
+  for (const code of hub.peers.get(id)?.rooms || []) spaces.markPaired(code);
+  toast(`${hub.peers.get(id)?.name || 'Device'} connected`, { ico: 'link' });
+});
+for (const e of ['peer:add', 'peer:update', 'peer:remove', 'link:state', 'room:status']) hub.on(e, () => { renderTop(); paintStrip(); });
+bus.on('spaces', renderTop);
+chat.on('unread', () => { unread.chat = chat.totalUnread; renderNav(); });
+settings.on('change', () => { refreshPalette(); renderTop(); });
+
+// Keep the screen awake while bytes are moving.
+let wake = null;
+setInterval(async () => {
+  const busy = xfer.active().some(r => r.status === 'active');
+  try {
+    if (busy && !wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
+    else if (!busy && wake) { await wake.release(); wake = null; }
+  } catch { /* wake lock denied */ }
+}, 2000);
+
+addEventListener('hashchange', route);
+(async () => {
+  renderTop(); paintStrip();
+  await sweepStaleDownloads();
+  await bootSpaces();
+  route();
+  renderTop();
+})();
+
+// Offline shell. Skipped on localhost so development edits are never masked by a cache.
+if ('serviceWorker' in navigator && !['localhost', '127.0.0.1'].includes(location.hostname)) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
