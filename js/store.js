@@ -30,6 +30,7 @@ export const store = {
       return rows.sort((a, b) => a.at - b.at);
     } catch { return []; }
   },
+  async delete(name, key) { try { const d = await db(); await wrap(d.transaction(name, 'readwrite').objectStore(name).delete(key)); } catch { /* storage unavailable */ } },
   async clear(name) { try { const d = await db(); await wrap(d.transaction(name, 'readwrite').objectStore(name).clear()); } catch { /* storage unavailable */ } },
   async removeWhere(name, index, key) {
     try {

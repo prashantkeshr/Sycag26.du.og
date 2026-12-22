@@ -102,9 +102,13 @@ function renderNodes() {
     el.innerHTML = `${mark(p.id, p.kind, 64)}<span class="name">${esc(p.name)}</span><span class="meta">${live ? `<span class="dot on"></span>${esc(pathLabel(i.path) || 'Connected')}` : 'Connecting…'}</span>`;
   }
   for (const el of [...nodesEl.querySelectorAll('.node[data-id]')]) if (!seen.has(el.dataset.id)) { stage.unbindNode(el.dataset.id); el.remove(); }
+  // On a phone the card would sit on top of any device that is still connecting, so it folds away as soon as one appears.
+  const narrow = matchMedia('(max-width: 860px)').matches;
+  const compact = narrow ? peers.length > 0 : connectedPeers().length > 0;
+  stage.cover = narrow ? !compact : peers.length === 0;
   stage.setPeers(peers.map(p => ({ id: p.id, state: hub.linkTo(p.id)?.state || 'connecting' })));
   stage.setActivity(activityMap());
-  pairEl.dataset.compact = String(connectedPeers().length > 0);
+  pairEl.dataset.compact = String(compact);
 }
 
 function renderPair() {

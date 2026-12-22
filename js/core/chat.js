@@ -16,6 +16,7 @@ export class ChatManager extends Emitter {
     hub.on('link:ctl', (id, m) => {
       if (m.t === 'chat') this._receive(id, m);
       else if (m.t === 'typing') this._typing(id);
+      else if (m.t === 'chat-del') this._remoteDelete(id, m);
     });
   }
 
@@ -72,5 +73,37 @@ export class ChatManager extends Emitter {
 
   markRead(id) { if (this.unread.delete(id)) this.emit('unread'); }
   get totalUnread() { let n = 0; for (const v of this.unread.values()) n += v; return n; }
-  async remove(peerId) { await store.removeWhere('chat', 'peer', peerId); this.emit('cleared', peerId); }
+  async remove(peerId) {
+    await store.removeWhere('chat', 'peer', peerId);
+    for (const r of await store.all('history')) if (r.peer === peerId) await store.delete('history', r.id);
+    this.emit('cleared', peerId);
+  }
+
+  // Removes messages from this device. With `everyone`, also asks the other device to remove the
+  // ones you sent (it can only ever remove messages that came from you).
+  async deleteMessages(peerId, ids, { everyone = false } = {}) {
+    const mine = new Set((await this.history(peerId)).filter(m => m.dir === 'out').map(m => m.id));
+    for (const id of ids) {
+      await store.delete('chat', id);
+      if (everyone && mine.has(id)) this.hub.sendCtl(peerId, { t: 'chat-del', id });
+    }
+    this.emit('deleted', peerId, ids);
+  }
+
+  // Transfers in the thread: remove the record from History (and from memory if it has finished).
+  async deleteTransfers(peerId, keys, xfer) {
+    for (const k of keys) {
+      await store.delete('history', k);
+      const r = xfer?.items.get(k);
+      if (r && !['waiting', 'active', 'paused'].includes(r.status)) xfer.items.delete(k);
+    }
+    this.emit('deleted', peerId, keys);
+  }
+
+  async _remoteDelete(from, m) {
+    const row = (await this.history(from)).find(x => x.id === String(m.id));
+    if (!row || row.dir !== 'in') return;
+    await store.delete('chat', row.id);
+    this.emit('deleted', from, [row.id]);
+  }
 }

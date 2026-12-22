@@ -40,6 +40,7 @@ export function buildPair() {
     h('button.btn.sm', { onclick: () => copyText(link, 'Link copied'), html: `${icon('link', 's')}Copy link` }),
     canShare && h('button.btn.sm', { onclick: () => navigator.share({ title: 'Dhurta Sync', text: 'Connect your device', url: link }).catch(() => {}), html: `${icon('share-2', 's')}Share` }),
     h('button.btn.sm', { onclick: () => openScan(joinWithCode), html: `${icon('scan-line', 's')}Scan` }),
+    h('button.btn.sm.show-qr', { onclick: () => dialog({ title: 'Your code', body: h('div.qr-big', null, h('div.qr', { html: qrSvg(link) }), h('div.code', null, formatCode(space.code)), h('p.muted', null, 'Scan this with the other device to join.')) }), html: `${icon('qr-code', 's')}Show QR` }),
     h('button.btn.sm', { onclick: () => import('./qrpair.js').then(m => m.openQrPair()), title: 'Pair on the same Wi-Fi with no internet', html: `${icon('wifi-off', 's')}No internet` }),
   );
   return h('div.pair-body', null,

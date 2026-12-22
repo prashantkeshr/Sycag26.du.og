@@ -12,10 +12,26 @@ import { sounds } from './sound.js';
 
 const linkify = t => esc(t).replace(/(https?:\/\/[^\s<]+)/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
 const isLive = id => hub.linkTo(id)?.state === 'connected';
+const clock = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const dayStart = t => new Date(t).setHours(0, 0, 0, 0);
+const dayKey = at => new Date(at).toDateString();
+const dayDiff = at => Math.round((dayStart(Date.now()) - dayStart(at)) / 864e5);
+const dayLabel = at => {
+  const n = dayDiff(at), d = new Date(at);
+  if (n <= 0) return 'Today';
+  if (n === 1) return 'Yesterday';
+  if (n < 7) return d.toLocaleDateString([], { weekday: 'long' });
+  return d.toLocaleDateString([], { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+};
+const listTime = at => { const n = dayDiff(at); return n <= 0 ? clock(at) : n === 1 ? 'Yesterday' : n < 7 ? new Date(at).toLocaleDateString([], { weekday: 'short' }) : new Date(at).toLocaleDateString([], { day: 'numeric', month: 'short' }); };
 
 export function mount(root) {
   let current = null;
   const last = new Map();             // peerId -> last message
+  const names = new Map();            // peerId -> name remembered from earlier transfers
+  let curDay = '', selecting = false;
+  const selected = new Set();
+  const peerOf = id => hub.peers.get(id) || known.map[id] || (id ? { id, name: names.get(id) || 'Earlier device', kind: 'laptop' } : null);
   const el = {};
   root.innerHTML = '';
   root.classList.add('chat');
@@ -40,7 +56,9 @@ export function mount(root) {
   const strip = new LinkStrip(el.stripCv);
 
   async function primeLast() {
+    last.clear();
     for (const [peer, e] of await lastByPeer()) last.set(peer, e);
+    for (const r of await store.all('history')) if (r.peerName) names.set(r.peer, r.peerName);
     renderList();
   }
 
@@ -48,7 +66,8 @@ export function mount(root) {
     const map = new Map();
     for (const k of Object.values(known.map)) map.set(k.id, { ...k, live: isLive(k.id) });
     for (const p of hub.peerList) map.set(p.id, { ...p, live: isLive(p.id) });
-    return [...map.values()].sort((a, b) => (b.live - a.live) || ((last.get(b.id)?.at || 0) - (last.get(a.id)?.at || 0)));
+    for (const id of last.keys()) if (!map.has(id)) map.set(id, { ...peerOf(id), live: false });     // chats with a device that was forgotten
+    return [...map.values()].sort((a, b) => ((last.get(b.id)?.at || 0) - (last.get(a.id)?.at || 0)) || (b.live - a.live));
   }
 
   function renderList() {
@@ -57,19 +76,27 @@ export function mount(root) {
     for (const p of r) {
       const lm = last.get(p.id), un = chat.unread.get(p.id) || 0;
       el.list.append(h('button.conv' + (p.id === current ? '.active' : ''), { onclick: () => { location.hash = `#/chat/${p.id}`; }, html:
-        `${mark(p.id, p.kind, 44)}<span class="grow-t"><b>${esc(p.name)}</b><small>${esc(lm ? (lm.dir === 'out' ? 'You: ' : '') + lm.text : p.live ? 'Connected' : 'Offline')}</small></span><span class="conv-meta">${lm ? `<small>${timeAgo(lm.at)}</small>` : ''}${un ? `<span class="count">${un}</span>` : ''}<span class="dot ${p.live ? 'on' : ''}"></span></span>` }));
+        `${mark(p.id, p.kind, 44)}<span class="grow-t"><b>${esc(p.name)}</b><small>${esc(lm ? (lm.dir === 'out' ? 'You: ' : '') + lm.text : p.live ? 'Connected' : 'Offline')}</small></span><span class="conv-meta">${lm ? `<small class="when${un ? ' new' : ''}">${listTime(lm.at)}</small>` : ''}${un ? `<span class="count">${un}</span>` : ''}<span class="dot ${p.live ? 'on' : ''}"></span></span>` }));
     }
   }
 
-  const clock = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const moreBtn = `<button class="msg-more" type="button" data-act="menu" aria-label="Message options">${icon('chevron-down', 's')}</button>`;
+
+  function ensureDay(at) {
+    const k = dayKey(at);
+    if (k === curDay) return;
+    curDay = k;
+    el.msgs.append(h('div.msg.day', { html: `<span>${dayLabel(at)}</span>` }));
+  }
 
   function bubble(m, prev) {
     if (m.kind === 'call') {
-      return h('div.msg.sys' + (m.missed ? '.missed' : ''), { dataset: { id: m.id }, html: `<span class="sys-pill">${icon(m.missed ? 'phone-off' : m.video ? 'video' : 'phone', 's')}<b>${esc(m.text)}</b><small>${clock(m.at)}</small></span>` });
+      return h('div.msg.sys' + (m.missed ? '.missed' : ''), { dataset: { id: m.id }, html: `${moreBtn}<span class="sys-pill">${icon(m.missed ? 'phone-off' : m.video ? 'video' : 'phone', 's')}<b>${esc(m.text)}</b><small>${clock(m.at)}</small></span>` });
     }
     const group = prev && prev.dir === m.dir && m.at - prev.at < 180000;
     const copy = m.via === 'text' ? `<button class="bubble-copy" data-act="copy" data-id="${m.id}" aria-label="Copy text">${icon('copy', 's')}Copy</button>` : '';
-    return h('div.msg.' + m.dir + (group ? '.grouped' : ''), { dataset: { id: m.id }, html: `<div class="bubble">${linkify(m.text)}</div><span class="stamp">${clock(m.at)}${m.failed ? ' · not delivered' : ''}</span>${copy}` });
+    const tick = m.dir === 'out' ? (m.failed ? '<i class="bad" title="Not delivered">!</i>' : icon('check', 's')) : '';
+    return h('div.msg.' + m.dir + (group ? '.grouped' : ''), { dataset: { id: m.id }, html: `${moreBtn}<div class="bubble"><span class="txt">${linkify(m.text)}</span><span class="tm">${m.failed ? 'Not delivered ' : ''}${clock(m.at)}${tick}</span></div>${copy}` });
   }
 
   // ── File and media bubbles ──
@@ -141,7 +168,7 @@ export function mount(root) {
     }
     node.dataset.sig = sig;
     const at = r.createdAt || r.at;
-    node.innerHTML = `<div class="bubble media">${mediaHtml(r)}<div class="xf-foot" aria-live="off">${footHtml(r)}</div></div><span class="stamp">${clock(at)}</span>`;
+    node.innerHTML = `${moreBtn}<div class="bubble media">${mediaHtml(r)}<div class="xf-foot" aria-live="off">${footHtml(r)}</div></div><span class="stamp">${clock(at)}</span>`;
   }
 
   function upsertX(r) {
@@ -150,14 +177,17 @@ export function mount(root) {
     if (node) { paintX(node, r, false); return; }
     const nearEnd = el.msgs.scrollHeight - el.msgs.scrollTop - el.msgs.clientHeight < 160;
     const lastEl = el.msgs.lastElementChild;
-    const prev = lastEl && !lastEl.classList.contains('sys') ? { dir: lastEl.classList.contains('out') ? 'out' : 'in', at: (r.createdAt || r.at) - 1000 } : null;
+    const prev = lastEl && !lastEl.classList.contains('sys') && !lastEl.classList.contains('day') ? { dir: lastEl.classList.contains('out') ? 'out' : 'in', at: (r.createdAt || r.at) - 1000 } : null;
+    ensureDay(r.createdAt || r.at);
     el.msgs.append(xferNode(r, prev));
     if (nearEnd || r.dir === 'out') el.msgs.scrollTop = el.msgs.scrollHeight;
   }
 
   el.msgs.addEventListener('click', async e => {
+    if (selecting) return;
     const b = e.target.closest('[data-act]'); if (!b) return;
     const node = b.closest('.msg'); if (!node) return;
+    if (b.dataset.act === 'menu') { const r = b.getBoundingClientRect(); messageMenu(node, r.right - 190, r.bottom + 4); return; }
     if (b.dataset.act === 'copy') {
       const m = (await chat.history(current)).find(x => x.id === node.dataset.id);
       if (m) copyText(m.text, 'Copied');
@@ -178,6 +208,129 @@ export function mount(root) {
     }
   });
 
+  // ── Message actions: menu, select, delete ──
+  let menu = null;
+  const closeMenu = () => { menu?.remove(); menu = null; };
+  document.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) closeMenu(); }, true);
+  addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+  addEventListener('hashchange', closeMenu);
+
+  const keyOfNode = n => n.dataset.id || n.dataset.x;
+  const nodeOf = k => el.msgs.querySelector(`.msg[data-id="${k}"], .msg[data-x="${k}"]`);
+
+  function showMenu(items, x, y) {
+    closeMenu();
+    menu = h('div.ctx', { role: 'menu' }, ...items.map(([label, ico, fn, danger]) =>
+      h('button' + (danger ? '.danger' : ''), { role: 'menuitem', type: 'button', onclick: () => { closeMenu(); fn(); }, html: `${icon(ico, 's')}<span>${label}</span>` })));
+    menu.style.pointerEvents = 'none';                       // a finger lifting after a long press must not tap an item
+    document.body.append(menu);
+    const r = menu.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
+    menu.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+    setTimeout(() => { if (menu) menu.style.pointerEvents = ''; }, 350);
+    menu.querySelector('button')?.focus();
+  }
+
+  function messageMenu(node, x, y) {
+    if (selecting) return;
+    const key = keyOfNode(node), isX = !!node.dataset.x, out = node.classList.contains('out');
+    const textual = !isX && !node.classList.contains('sys');
+    const busy = isX && ['waiting', 'active', 'paused'].includes(xfer.get(key)?.status);
+    const items = [];
+    if (textual) items.push(['Copy', 'copy', async () => { const m = (await chat.history(current)).find(v => v.id === key); if (m) copyText(m.text, 'Copied'); }]);
+    items.push(['Select', 'circle-check', () => startSelect(key)]);
+    if (!busy) {
+      items.push(['Delete for me', 'trash-2', () => deleteKeys([key], false), true]);
+      if (textual && out && isLive(current)) items.push(['Delete for everyone', 'trash-2', () => deleteKeys([key], true), true]);
+    }
+    showMenu(items, x, y);
+  }
+
+  async function deleteKeys(keys, everyone) {
+    const nodes = keys.map(nodeOf).filter(Boolean);
+    const ids = nodes.filter(n => n.dataset.id).map(n => n.dataset.id), xs = nodes.filter(n => n.dataset.x).map(n => n.dataset.x);
+    endSelect();
+    if (ids.length) await chat.deleteMessages(current, ids, { everyone });
+    if (xs.length) await chat.deleteTransfers(current, xs, xfer);
+    toast(keys.length === 1 ? 'Deleted' : `${keys.length} deleted`, { ico: 'trash-2' });
+  }
+
+  async function refresh() {
+    if (!current) return;
+    const top = el.msgs.scrollTop, id = current;
+    await primeLast(); await open(id);
+    el.msgs.scrollTop = top;
+  }
+
+  function startSelect(key) {
+    selecting = true; selected.clear();
+    el.thread.classList.add('selecting');
+    if (key) { selected.add(key); nodeOf(key)?.classList.add('sel'); }
+    paintHead();
+  }
+  function endSelect() {
+    if (!selecting) return;
+    selecting = false; selected.clear();
+    el.thread.classList.remove('selecting');
+    el.msgs.querySelectorAll('.msg.sel').forEach(n => n.classList.remove('sel'));
+    paintHead();
+  }
+  el.msgs.addEventListener('click', e => {
+    if (!selecting) return;
+    const node = e.target.closest('.msg');
+    if (!node || node.classList.contains('day')) return;
+    e.preventDefault(); e.stopPropagation();
+    const k = keyOfNode(node);
+    if (selected.has(k)) selected.delete(k); else selected.add(k);
+    node.classList.toggle('sel', selected.has(k));
+    if (!selected.size) endSelect(); else paintHead();
+  }, true);
+
+  function confirmDelete() {
+    const keys = [...selected]; if (!keys.length) return;
+    const everyone = isLive(current) && keys.every(k => { const n = nodeOf(k); return n?.dataset.id && n.classList.contains('out') && !n.classList.contains('sys'); });
+    const d = dialog({
+      title: `Delete ${keys.length === 1 ? 'this message' : keys.length + ' messages'}?`,
+      body: h('p.muted', null, 'They are removed from this device. Files you already saved to your downloads are not affected.'),
+      footer: [
+        h('button.btn.ghost', { onclick: () => d.close() }, 'Cancel'),
+        everyone && h('button.btn.danger', { onclick: () => { d.close(); deleteKeys(keys, true); }, html: 'Delete for everyone' }),
+        h('button.btn.danger', { onclick: () => { d.close(); deleteKeys(keys, false); }, html: 'Delete for me' }),
+      ].filter(Boolean),
+    });
+  }
+
+  function confirmClear() {
+    const d = dialog({
+      title: 'Clear this chat?',
+      body: h('p.muted', null, 'Every message and transfer in this conversation is removed from this device. The other device keeps its own copy.'),
+      footer: [
+        h('button.btn.ghost', { onclick: () => d.close() }, 'Cancel'),
+        h('button.btn.danger', { html: 'Clear chat', onclick: async () => {
+          d.close();
+          for (const [x, r] of [...xfer.items]) if (r.peer === current && !['waiting', 'active', 'paused'].includes(r.status)) xfer.items.delete(x);
+          await chat.remove(current);
+          toast('Chat cleared', { ico: 'trash-2' });
+        } }),
+      ],
+    });
+  }
+
+  el.msgs.addEventListener('contextmenu', e => {
+    const node = e.target.closest('.msg');
+    if (!node || node.classList.contains('day') || e.target.closest('a, video, audio')) return;
+    e.preventDefault(); messageMenu(node, e.clientX, e.clientY);
+  });
+  let lp = 0;
+  el.msgs.addEventListener('touchstart', e => {
+    const node = e.target.closest('.msg');
+    if (!node || node.classList.contains('day') || selecting || e.target.closest('a, video, audio, button, input')) return;
+    const t = e.touches[0];
+    clearTimeout(lp);
+    lp = setTimeout(() => { navigator.vibrate?.(15); messageMenu(node, t.clientX, t.clientY); }, 450);
+  }, { passive: true });
+  for (const ev of ['touchmove', 'touchend', 'touchcancel']) el.msgs.addEventListener(ev, () => clearTimeout(lp), { passive: true });
+
   async function timeline(id) {
     const items = [];
     for (const m of await chat.history(id)) items.push({ at: m.at, m });
@@ -188,8 +341,9 @@ export function mount(root) {
   }
 
   async function open(id) {
+    if (id !== current) endSelect();
     current = id;
-    const p = hub.peers.get(id) || known.map[id];
+    const p = peerOf(id);
     el.thread.classList.toggle('open', !!id);
     root.classList.toggle('thread-open', !!id);
     el.empty.hidden = !!id;
@@ -201,7 +355,9 @@ export function mount(root) {
     let prev = null;
     const items = await timeline(id);
     if (current !== id) return;
+    curDay = '';
     for (const it of items) {
+      ensureDay(it.at);
       if (it.m) { el.msgs.append(bubble(it.m, prev)); prev = it.m; }
       else { const r = it.r; el.msgs.append(xferNode(r, prev)); prev = { dir: r.dir, at: it.at }; }
     }
@@ -212,15 +368,24 @@ export function mount(root) {
   }
 
   function paintHead() {
-    const p = hub.peers.get(current) || known.map[current]; if (!p) return;
+    const p = peerOf(current); if (!p) return;
     const live = isLive(current), typing = chat.typing.has(current);
     el.head.innerHTML = '';
+    if (selecting) {
+      el.head.append(
+        h('button.iconbtn', { 'aria-label': 'Cancel selection', onclick: endSelect, html: icon('x') }),
+        h('div.grow-t', { html: `<b>${selected.size} selected</b>` }),
+        h('button.btn.sm.danger', { disabled: !selected.size, onclick: confirmDelete, html: `${icon('trash-2', 's')}Delete` }),
+      );
+      return;
+    }
     el.head.append(
       h('button.iconbtn.back', { 'aria-label': 'Back to conversations', onclick: back, html: icon('chevron-left') }),
       h('div', { html: mark(current, p.kind, 42) }),
       h('div.grow-t', { html: `<b>${esc(p.name)}</b><small class="${typing ? 'typing' : ''}">${typing ? 'typing…' : live ? 'Connected' : 'Offline'}</small>` }),
       h('button.iconbtn', { 'aria-label': 'Voice call', disabled: !live, onclick: () => import('./call.js').then(m => m.startCall(current, false)), html: icon('phone') }),
       h('button.iconbtn', { 'aria-label': 'Video call', disabled: !live, onclick: () => import('./call.js').then(m => m.startCall(current, true)), html: icon('video') }),
+      h('button.iconbtn', { 'aria-label': 'More options', 'aria-haspopup': 'menu', onclick: e => { const r = e.currentTarget.getBoundingClientRect(); showMenu([['Select messages', 'circle-check', () => startSelect()], ['Clear chat', 'trash-2', confirmClear, true]], r.right - 190, r.bottom + 6); }, html: icon('ellipsis') }),
     );
   }
 
@@ -229,8 +394,8 @@ export function mount(root) {
     const live = isLive(current);
     el.input.disabled = !live; el.send.disabled = !live; el.attach.disabled = !live;
     el.notice.hidden = live;
-    const name = (hub.peers.get(current) || known.map[current])?.name || 'this device';
-    el.notice.textContent = `${name} is offline. You can read the conversation, but sending needs a live connection.`;
+    const name = peerOf(current)?.name || 'this device';
+    el.notice.textContent = `${name} is offline. Sending needs a live connection.`;
     ambient.setLive(live);
     strip.set(live ? [{ id: current, state: 'connected' }] : [], new Map());
     paintHead();
@@ -255,8 +420,10 @@ export function mount(root) {
   chat.on('message', m => {
     last.set(m.peer, m);
     if (m.peer === current) {
-      const prev = el.msgs.lastElementChild && { dir: el.msgs.lastElementChild.classList.contains('out') ? 'out' : 'in', at: last.get(m.peer).at - 1000 };
+      const lc = el.msgs.lastElementChild;
+      const prev = lc && !lc.classList.contains('day') && { dir: lc.classList.contains('out') ? 'out' : 'in', at: last.get(m.peer).at - 1000 };
       el.msgs.querySelector('.thread-hint')?.remove();
+      ensureDay(m.at);
       el.msgs.append(bubble(m, prev));
       el.msgs.scrollTop = el.msgs.scrollHeight;
       if (m.dir === 'in' && m.kind !== 'call') chat.markRead(m.peer);
@@ -285,7 +452,8 @@ export function mount(root) {
   });
   chat.on('typing', id => { if (id === current) paintHead(); });
   chat.on('unread', renderList);
-  chat.on('cleared', id => { last.delete(id); if (id === current) el.msgs.innerHTML = ''; renderList(); });
+  chat.on('cleared', id => { last.delete(id); if (id === current) refresh(); else renderList(); });
+  chat.on('deleted', id => { if (id === current) refresh(); else primeLast(); });
   for (const e of ['peer:add', 'peer:update', 'peer:remove', 'link:state']) hub.on(e, () => { renderList(); updateState(); });
   bus.on('known', renderList);
   primeLast();
