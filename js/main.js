@@ -161,6 +161,8 @@ addEventListener('hashchange', route);
   renderTop();
 })();
 
+import('./ui/call.js').then(m => m.initCalls());
+
 // Offline shell. Skipped on localhost so development edits are never masked by a cache.
 if ('serviceWorker' in navigator && !['localhost', '127.0.0.1'].includes(location.hostname)) {
   navigator.serviceWorker.register('sw.js').catch(() => {});

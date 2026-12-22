@@ -3,11 +3,13 @@ import { Hub } from './core/hub.js';
 import { TransferManager } from './core/transfer.js';
 import { generateCode } from './core/crypto.js';
 import { ChatManager } from './core/chat.js';
+import { CallManager } from './core/calls.js';
 import { refreshPalette } from './ui/fields.js';
 
 export const hub = new Hub();
 export const xfer = new TransferManager(hub);
 export const chat = new ChatManager(hub);
+export const calls = new CallManager(hub);
 export const bus = new Emitter();
 
 // Devices seen before, kept so chats and the device list survive a device going offline.

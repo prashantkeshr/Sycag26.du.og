@@ -90,6 +90,8 @@ export function mount(root) {
       h('button.iconbtn.back', { 'aria-label': 'Back to conversations', onclick: back, html: icon('chevron-left') }),
       h('div', { html: mark(current, p.kind, 42) }),
       h('div.grow-t', { html: `<b>${esc(p.name)}</b><small class="${typing ? 'typing' : ''}">${typing ? 'typing…' : live ? 'Connected' : 'Offline'}</small>` }),
+      h('button.iconbtn', { 'aria-label': 'Voice call', disabled: !live, onclick: () => import('./call.js').then(m => m.startCall(current, false)), html: icon('phone') }),
+      h('button.iconbtn', { 'aria-label': 'Video call', disabled: !live, onclick: () => import('./call.js').then(m => m.startCall(current, true)), html: icon('video') }),
     );
   }
 

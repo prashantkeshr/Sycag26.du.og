@@ -136,6 +136,8 @@ export function openPeerSheet(peerId, ui) {
       row('folder-open', 'Send a folder', 'Keeps the folder structure', () => pick({ folder: true })),
       row('type', 'Send text', 'A note, link or snippet', () => { d.close(); openTextDialog(peerId); }),
       row('message-square', 'Open chat', 'Message this device', () => { d.close(); location.hash = `#/chat/${peerId}`; }),
+      live && row('phone', 'Voice call', 'Talk directly, nothing is recorded', () => { d.close(); import('./call.js').then(m => m.startCall(peerId, false)); }),
+      live && row('video', 'Video call', 'Camera, microphone and screen sharing', () => { d.close(); import('./call.js').then(m => m.startCall(peerId, true)); }),
     ),
     link?.verify && h('div.muted', { style: 'font-size:var(--fs-s);display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--s2)', html: `${icon('fingerprint')}<span>Verification code <b class="mono" style="color:var(--text)">${esc(link.verify)}</b>. It should match on both devices.</span>` }),
   ];

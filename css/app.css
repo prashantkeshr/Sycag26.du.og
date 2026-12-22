@@ -277,3 +277,32 @@ button.member:hover { background: var(--s2); }
 .swatch { width: 28px; height: 28px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 2px rgba(255,255,255,.12); position: relative; }
 .swatch[aria-pressed='true']::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--c); }
 .setting .actions { display: flex; gap: 8px; margin-top: 10px; }
+
+/* ═════════ Calls ═════════ */
+.call { position: fixed; inset: 0; z-index: 80; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--accent) 14%, var(--bg)), var(--bg) 70%); color: var(--text); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); animation: call-in .28s var(--ease); }
+@keyframes call-in { from { opacity: 0; transform: scale(1.02); } }
+.call-head { grid-row: 1; grid-column: 1; display: flex; align-items: center; gap: 12px; padding: 18px 24px; z-index: 2; background: linear-gradient(#000a, transparent); }
+.call-head b { font-family: var(--font-display); font-size: var(--fs-l); }
+.call-time { font-family: var(--font-mono); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.call-stage { grid-row: 1 / 4; grid-column: 1; position: relative; display: grid; place-items: center; min-height: 0; }
+.call-main { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.call-pip { position: absolute; right: 20px; bottom: 120px; width: clamp(110px, 22vw, 220px); aspect-ratio: 4 / 3; object-fit: cover; border-radius: 16px; border: 1px solid var(--line-2); background: #000; box-shadow: 0 10px 40px rgba(0,0,0,.45); transform: scaleX(-1); }
+.call-avatar { display: grid; place-items: center; }
+.call-avatar.big { filter: drop-shadow(0 0 40px color-mix(in srgb, var(--accent) 35%, transparent)); }
+.call.active.voice .call-avatar.big, .call.connecting .call-avatar.big { animation: breathe 3s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.04); } }
+.call-actions { grid-row: 3; grid-column: 1; display: flex; justify-content: center; gap: 16px; padding: 28px 20px 28px; z-index: 2; background: linear-gradient(transparent, #000a); }
+.callbtn { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--line-2); backdrop-filter: blur(14px); transition: transform .12s, background .15s; }
+.callbtn:hover { background: var(--s3); }
+.callbtn:active { transform: scale(.94); }
+.callbtn[aria-pressed='true'] { background: var(--text); color: var(--bg); }
+.callbtn.end { background: var(--danger); border-color: transparent; color: #fff; }
+.callbtn.accept { background: var(--ok); border-color: transparent; color: #04140c; }
+.callbtn .ico { width: 22px; height: 22px; }
+.call.ringing { grid-template-rows: 1fr; place-items: center; }
+.call-ring { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.call-ring h2 { font-size: var(--fs-2xl); margin-top: 8px; }
+.call-ring .call-actions { grid-row: auto; gap: 48px; padding-top: 26px; }
+.call-ring .call-avatar { animation: ringpulse 1.6s ease-out infinite; border-radius: 50%; }
+@keyframes ringpulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 45%, transparent); } 100% { box-shadow: 0 0 0 36px transparent; } }
+@media (max-width: 640px) { .call-pip { right: 12px; bottom: 110px; } .call-actions { gap: 12px; } }

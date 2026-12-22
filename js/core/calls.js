@@ -1,0 +1,150 @@
+import { Emitter, uid } from './util.js';
+
+const RING_TIMEOUT = 40000;
+
+// Voice, video and screen-share calls. Signalling for the call itself (invite, accept, end)
+// travels over the control channel; the media rides the same WebRTC connection that carries
+// files, so no extra server or negotiation path is involved. One call at a time.
+export class CallManager extends Emitter {
+  constructor(hub) {
+    super();
+    this.hub = hub;
+    this.call = null;
+    hub.on('link:ctl', (id, m) => this._onCtl(id, m));
+    hub.on('link:track', (id, e) => this._onTrack(id, e));
+    hub.on('link:state', (id, state) => { if (this.call?.peer === id && state === 'closed') this.end('lost'); });
+    hub.on('peer:remove', id => { if (this.call?.peer === id) this.end('lost'); });
+  }
+
+  get active() { return this.call; }
+
+  async start(peer, video) {
+    if (this.call) return false;
+    const link = this.hub.linkTo(peer);
+    if (link?.state !== 'connected') return false;
+    const c = this.call = this._make(peer, 'out', video);
+    try { await this._getMedia(c); } catch (e) { this._drop(); this.emit('error', mediaError(e)); return false; }
+    this.hub.sendCtl(peer, { t: 'call-invite', id: c.id, video });
+    c.timer = setTimeout(() => this.end('noanswer'), RING_TIMEOUT);
+    this.emit('update', c);
+    return true;
+  }
+
+  async accept() {
+    const c = this.call;
+    if (!c || c.dir !== 'in' || c.status !== 'ringing') return;
+    try { await this._getMedia(c); } catch (e) { this.hub.sendCtl(c.peer, { t: 'call-decline', id: c.id, why: 'media' }); this._drop(); this.emit('error', mediaError(e)); return; }
+    c.status = 'connecting';
+    this.hub.sendCtl(c.peer, { t: 'call-accept', id: c.id });
+    this._attach(c);
+    this.emit('update', c);
+  }
+
+  decline() {
+    const c = this.call; if (!c) return;
+    this.hub.sendCtl(c.peer, { t: 'call-decline', id: c.id });
+    this._drop(); this.emit('ended', c, 'declined');
+  }
+
+  end(reason = 'hangup') {
+    const c = this.call; if (!c) return;
+    if (reason === 'hangup' || reason === 'noanswer') this.hub.sendCtl(c.peer, { t: 'call-end', id: c.id });
+    this._drop(); this.emit('ended', c, reason);
+  }
+
+  setMuted(v) { const c = this.call; if (!c) return; c.muted = v; c.local.getAudioTracks().forEach(t => { t.enabled = !v; }); this.emit('update', c); }
+  setCamera(v) { const c = this.call; if (!c || !c.video) return; c.camOff = !v; c.local.getVideoTracks().forEach(t => { t.enabled = v; }); this.emit('update', c); }
+
+  async toggleScreen() {
+    const c = this.call; if (!c || c.status !== 'active') return;
+    if (c.screen) { this._stopScreen(); return; }
+    if (!navigator.mediaDevices?.getDisplayMedia) { this.emit('error', 'Screen sharing is not supported in this browser.'); return; }
+    try {
+      const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false });
+      const track = s.getVideoTracks()[0];
+      c.screen = s;
+      c.screenSender = this.hub.linkTo(c.peer).pc.addTrack(track, s);
+      this.hub.sendCtl(c.peer, { t: 'call-screen', id: c.id, stream: s.id });
+      track.addEventListener('ended', () => this._stopScreen());
+      this.emit('update', c);
+    } catch (e) { if (e.name !== 'NotAllowedError') this.emit('error', 'Could not start screen sharing.'); }
+  }
+
+  _stopScreen() {
+    const c = this.call; if (!c?.screen) return;
+    try { this.hub.linkTo(c.peer)?.pc.removeTrack(c.screenSender); } catch { /* connection already gone */ }
+    c.screen.getTracks().forEach(t => t.stop());
+    c.screen = null; c.screenSender = null;
+    this.hub.sendCtl(c.peer, { t: 'call-screen', id: c.id, stream: null });
+    this.emit('update', c);
+  }
+
+  _make(peer, dir, video) {
+    return { id: uid(8), peer, dir, video, status: dir === 'in' ? 'ringing' : 'calling', startedAt: 0, muted: false, camOff: false,
+      local: null, remote: null, remoteScreen: null, screen: null, screenStreamId: null, timer: 0 };
+  }
+
+  async _getMedia(c) {
+    c.local = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: c.video ? { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } : false,
+    });
+  }
+
+  _attach(c) {
+    const pc = this.hub.linkTo(c.peer)?.pc; if (!pc) return;
+    for (const t of c.local.getTracks()) pc.addTrack(t, c.local);
+  }
+
+  _onCtl(id, m) {
+    const c = this.call;
+    switch (m.t) {
+      case 'call-invite': {
+        if (c) { this.hub.sendCtl(id, { t: 'call-decline', id: m.id, why: 'busy' }); return; }
+        this.call = this._make(id, 'in', !!m.video); this.call.id = String(m.id);
+        this.call.timer = setTimeout(() => this.end('missed'), RING_TIMEOUT);
+        this.emit('incoming', this.call); this.emit('update', this.call);
+        break;
+      }
+      case 'call-accept':
+        if (c && c.id === m.id && c.dir === 'out') { clearTimeout(c.timer); c.status = 'connecting'; this._attach(c); this.emit('update', c); }
+        break;
+      case 'call-decline':
+        if (c && c.id === m.id) { this._drop(); this.emit('ended', c, m.why === 'busy' ? 'busy' : 'declined-by-peer'); }
+        break;
+      case 'call-end':
+        if (c && c.id === m.id) { this._drop(); this.emit('ended', c, c.status === 'ringing' ? 'missed' : 'ended-by-peer'); }
+        break;
+      case 'call-screen':
+        if (c && c.id === m.id) { c.screenStreamId = m.stream; if (!m.stream) c.remoteScreen = null; this.emit('update', c); }
+        break;
+    }
+  }
+
+  _onTrack(id, e) {
+    const c = this.call; if (!c || c.peer !== id) return;
+    const stream = e.streams[0] || new MediaStream([e.track]);
+    if (c.screenStreamId && stream.id === c.screenStreamId) c.remoteScreen = stream;
+    else c.remote = stream;
+    if (c.status !== 'active') { c.status = 'active'; c.startedAt = Date.now(); }
+    e.track.addEventListener('ended', () => this.emit('update', c));
+    stream.addEventListener?.('removetrack', () => this.emit('update', c));
+    this.emit('update', c);
+  }
+
+  _drop() {
+    const c = this.call; if (!c) return;
+    clearTimeout(c.timer);
+    this._stopScreen();
+    c.local?.getTracks().forEach(t => t.stop());
+    const pc = this.hub.linkTo(c.peer)?.pc;
+    if (pc) for (const s of pc.getSenders()) { if (s.track && c.local?.getTracks().includes(s.track)) { try { pc.removeTrack(s); } catch { /* ok */ } } }
+    this.call = null;
+  }
+}
+
+function mediaError(e) {
+  if (e?.name === 'NotAllowedError') return 'Microphone or camera access was blocked. Allow it in your browser and try again.';
+  if (e?.name === 'NotFoundError') return 'No microphone or camera was found on this device.';
+  return 'Could not start the call.';
+}
