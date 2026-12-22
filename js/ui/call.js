@@ -20,21 +20,22 @@ export function startCall(peer, video) {
 }
 
 export function initCalls() {
-  let root = null, ringTimer = 0, tick = 0;
+  let root = null, tick = 0, wasActive = false;
   const layer = document.getElementById('layer');
 
-  const stopRing = () => { clearInterval(ringTimer); ringTimer = 0; };
-  const ring = () => { if (ringTimer) return; sounds.incoming(); ringTimer = setInterval(() => sounds.incoming(), 2400); };
+  let tone = '';                       // which looping sound is playing: ring (incoming), back (outgoing) or ''
+  const setTone = t => { if (t === tone) return; tone = t; if (t === 'ring') sounds.ring(true); else if (t === 'back') sounds.ringback(true); else sounds.stop(); };
 
   function bindStream(videoEl, stream) { if (videoEl.srcObject !== stream) videoEl.srcObject = stream || null; }
 
   function render() {
     const c = calls.active;
-    if (!c) { root?.remove(); root = null; stopRing(); clearInterval(tick); document.body.classList.remove('in-call'); return; }
+    if (!c) { root?.remove(); root = null; setTone(''); wasActive = false; clearInterval(tick); document.body.classList.remove('in-call'); return; }
     document.body.classList.add('in-call');
     if (!root) { root = h('section.call', { role: 'dialog', 'aria-label': 'Call' }); layer.append(root); }
     const name = nameOf(c.peer);
-    if (c.status === 'ringing') { ring(); } else stopRing();
+    setTone(c.status === 'ringing' ? 'ring' : c.status === 'calling' ? 'back' : '');
+    if (c.status === 'active' && !wasActive) { wasActive = true; sounds.connected(); }
     root.className = 'call ' + c.status + (c.video ? ' video' : ' voice');
 
     if (c.status === 'ringing') {
@@ -60,10 +61,12 @@ export function initCalls() {
     const status = c.status === 'active' ? '' : c.status === 'calling' ? 'Calling…' : 'Connecting…';
     const timer = h('span.call-time', null, c.status === 'active' ? fmt(Date.now() - c.startedAt) : status);
 
-    const btn = (ico, label, on, fn, cls = '') => h('button.callbtn' + cls, { 'aria-label': label, 'aria-pressed': String(!!on), onclick: fn, html: icon(ico) });
+    const hasCam = !!c.local?.getVideoTracks().length;
+    const btn = (ico, label, on, fn, cls = '') => h('button.callbtn' + cls, { 'aria-label': label, title: label, 'aria-pressed': String(!!on), onclick: fn, html: icon(ico) });
     const controls = h('div.call-actions', null,
       btn(c.muted ? 'mic-off' : 'mic', c.muted ? 'Unmute' : 'Mute', c.muted, () => calls.setMuted(!c.muted)),
-      c.video && btn(c.camOff ? 'video-off' : 'video', c.camOff ? 'Turn camera on' : 'Turn camera off', c.camOff, () => calls.setCamera(c.camOff)),
+      hasCam ? btn(c.camOff ? 'video-off' : 'video', c.camOff ? 'Turn camera on' : 'Turn camera off', c.camOff, () => calls.setCamera(c.camOff))
+        : c.status === 'active' && btn('video', c.video ? 'Turn camera on' : 'Switch to video call', false, () => calls.enableCamera()),
       c.status === 'active' && btn('monitor-up', c.screen ? 'Stop sharing' : 'Share screen', c.screen, () => calls.toggleScreen()),
       h('button.callbtn.end', { 'aria-label': 'End call', onclick: () => calls.end(), html: icon('phone-off') }),
     );
@@ -71,19 +74,23 @@ export function initCalls() {
     root.append(
       h('div.call-stage', null,
         voiceOnly ? h('div.call-avatar.big', { html: mark(c.peer, kindOf(c.peer), 132) }) : main,
-        c.video && !c.camOff || c.screen ? pip : null,
+        hasCam && !c.camOff || c.screen ? pip : null,
       ),
       h('header.call-head', null, h('b', null, name), timer, c.screen ? h('span.badge', null, 'Sharing your screen') : null),
       controls,
     );
-    if (showRemote) main.play?.().catch(() => {});
+    if (showRemote) main.play?.().catch(() => {
+      // Some browsers (notably Safari) refuse to start sound without a tap: offer one.
+      if (!root || root.querySelector('.call-sound')) return;
+      root.append(h('button.btn.primary.call-sound', { onclick: e => { main.muted = false; main.play?.().catch(() => {}); e.currentTarget.remove(); }, html: `${icon('volume-2', 's')}Tap to turn on sound` }));
+    });
     clearInterval(tick);
     if (c.status === 'active') tick = setInterval(() => { const t = root?.querySelector('.call-time'); if (t && calls.active) t.textContent = fmt(Date.now() - calls.active.startedAt); }, 1000);
   }
 
   calls.on('update', render);
   calls.on('ended', (c, reason) => {
-    render();
+    render(); if (reason !== 'declined' && reason !== 'missed') sounds.hangup();
     const msg = REASONS[reason];
     if (msg) toast(`${msg}${reason === 'missed' || reason === 'ended-by-peer' ? ` · ${nameOf(c.peer)}` : ''}`, { ico: reason === 'missed' ? 'phone-off' : 'info' });
     if (reason === 'ended-by-peer' && c.startedAt) toast(`Call lasted ${fmt(Date.now() - c.startedAt)}`, { ico: 'phone' });

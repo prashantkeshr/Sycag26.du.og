@@ -107,7 +107,7 @@ export function mount(root) {
   const srcOf = (r, f) => (r.x ? (r.dir === 'in' ? f.result?.file : xfer.sourceFile(r.x, f.i)) : null) || null;
 
   function sigOf(r) {
-    return [r.status, (r.files || []).map(f => (srcOf(r, f) ? 1 : 0) + (f.saved ? 's' : '')).join('')].join('|');
+    return [r.status, r.manualPause ? 'm' + r.pausedBy : '', (r.files || []).map(f => (srcOf(r, f) ? 1 : 0) + (f.saved ? 's' : '')).join('')].join('|');
   }
 
   function mediaHtml(r) {
@@ -133,9 +133,9 @@ export function mount(root) {
           ? `<span class="xf-st">Waiting for them to accept…</span>${cancel}`
           : `<span class="xf-st">${formatBytes(r.total)}</span><span class="xf-btns">${btn('decline', 'Decline', 'ghost')}${btn('accept', `${icon('download', 's')}Download`, 'recv')}</span>`;
       case 'active':
-        return `<div class="xf-bar" role="progressbar" aria-label="Transfer progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div><div class="xf-row"><span class="xf-st">${pct}% · ${formatBytes(r.bytes)} of ${formatBytes(r.total)}${r.speed > 1 ? ' · ' + rateText(r.speed) : ''}${r.eta != null ? ' · ' + etaText(r.eta) : ''}</span>${cancel}</div>`;
+        return `<div class="xf-bar" role="progressbar" aria-label="Transfer progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div><div class="xf-row"><span class="xf-st">${pct}% · ${formatBytes(r.bytes)} of ${formatBytes(r.total)}${r.speed > 1 ? ' · ' + rateText(r.speed) : ''}${r.eta != null ? ' · ' + etaText(r.eta) : ''}</span><span class="xf-btns">${btn('pause', `${icon('pause', 's')}Pause`, 'ghost')}${cancel}</span></div>`;
       case 'paused':
-        return `<div class="xf-bar paused" role="progressbar" aria-label="Transfer paused" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div><div class="xf-row"><span class="xf-st">Paused at ${pct}% · waiting for the connection</span>${cancel}</div>`;
+        return `<div class="xf-bar paused" role="progressbar" aria-label="Transfer paused" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div><div class="xf-row"><span class="xf-st">${r.manualPause ? `Paused${r.pausedBy === 'them' ? ' by them' : ''} at ${pct}%` : `Paused at ${pct}% · waiting for the connection`}</span><span class="xf-btns">${r.manualPause ? btn('resume', `${icon('play', 's')}Resume`, 'recv') : ''}${cancel}</span></div>`;
       case 'done': {
         if (r.dir === 'out') return `<span class="xf-st ok">${icon('check', 's')}Sent · ${formatBytes(r.total)}</span>`;
         const have = (r.files || []).filter(f => f.result?.file);
@@ -199,6 +199,8 @@ export function mount(root) {
       case 'accept': xfer.accept(x); break;
       case 'decline': xfer.decline(x); break;
       case 'cancel': xfer.cancel(x); break;
+      case 'pause': xfer.pause(x); break;
+      case 'resume': xfer.resume(x); break;
       case 'save': saveReceived(rec); paintX(node, rec, true); break;
       case 'zip': saveZip(rec).then(() => paintX(node, rec, true)); break;
       case 'view': {

@@ -287,6 +287,8 @@ export class TransferManager extends Emitter {
       }
       case 'x-done': return;
       case 'x-resume': return this._onResume(rec, m);
+      case 'x-pause': return this._remotePause(rec);
+      case 'x-resume-req': return this._onResumeRequest(rec);
     }
   }
 
@@ -389,19 +391,47 @@ export class TransferManager extends Emitter {
     }
   }
 
-  _pause(rec) {
+  _pause(rec, manual = false, by = null) {
     if (rec.status !== 'active') return;
     rec.status = 'paused'; rec.speed = 0; rec.eta = null;
+    rec.manualPause = manual; rec.pausedBy = manual ? by : null;
     const s = this._out.get(rec.x); if (s) s.gen++;                  // stops the sender's pump
     const st = this._in.get(rec.x); if (st) clearInterval(st.timer);
     clearTimeout(rec._pauseTimer);
-    rec._pauseTimer = setTimeout(() => this._end(rec.x, 'failed', 'Connection lost'), PAUSE_LIMIT_MS);
+    if (!manual) rec._pauseTimer = setTimeout(() => this._end(rec.x, 'failed', 'Connection lost'), PAUSE_LIMIT_MS);
     this.emit('update', rec);
+  }
+
+  // Pause and resume by hand, from either end. Pausing keeps everything already received;
+  // resuming reuses the reconnect logic, so only the blocks still missing are sent again.
+  pause(x) {
+    const rec = this.items.get(x);
+    if (!rec || rec.status !== 'active') return;
+    this.hub.sendCtl(rec.peer, { t: 'x-pause', x });
+    this._pause(rec, true, 'me');
+  }
+
+  resume(x) {
+    const rec = this.items.get(x);
+    if (!rec || rec.status !== 'paused' || !rec.manualPause) return;
+    if (!this.hub.linkTo(rec.peer)?.open) return;
+    rec.manualPause = false; rec.pausedBy = null;
+    if (rec.dir === 'in') this._resumeIn(x);
+    else { rec.status = 'active'; this.hub.sendCtl(rec.peer, { t: 'x-resume-req', x }); this.emit('update', rec); }
+  }
+
+  _remotePause(rec) { this._pause(rec, true, 'them'); }
+
+  // The sender asked to continue: the receiver reports what it has and the sender carries on.
+  _onResumeRequest(rec) {
+    if (rec.dir !== 'in' || rec.status !== 'paused') return;
+    rec.manualPause = false; rec.pausedBy = null;
+    this._resumeIn(rec.x);
   }
 
   _onReconnect(peerId) {
     for (const rec of this.items.values()) {
-      if (rec.peer === peerId && rec.dir === 'in' && rec.status === 'paused') this._resumeIn(rec.x);
+      if (rec.peer === peerId && rec.dir === 'in' && rec.status === 'paused' && !rec.manualPause) this._resumeIn(rec.x);
     }
   }
 
@@ -456,6 +486,7 @@ export class TransferManager extends Emitter {
       for (const b of set) bytes += Math.min(BLOCK, f.size - b * BLOCK);
     }
     clearTimeout(rec._pauseTimer);
+    rec.manualPause = false; rec.pausedBy = null;
     rec.status = 'active'; rec.bytes = bytes; rec._lastBytes = bytes; rec._lastT = performance.now();
     this.emit('update', rec);
     this._pump(rec.x, have);

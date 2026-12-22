@@ -32,7 +32,7 @@ export class CallManager extends Emitter {
 
   async accept() {
     const c = this.call;
-    if (!c || c.dir !== 'in' || c.status !== 'ringing') return;
+    if (!c || c.dir !== 'in' || c.status !== 'ringing') return; clearTimeout(c.timer);          // answering stops the ring timeout; it must never end a call that was picked up
     try { await this._getMedia(c); } catch (e) { this.hub.sendCtl(c.peer, { t: 'call-decline', id: c.id, why: 'media' }); this._drop(); this.emit('error', mediaError(e)); return; }
     c.status = 'connecting';
     this.hub.sendCtl(c.peer, { t: 'call-accept', id: c.id });
@@ -48,12 +48,28 @@ export class CallManager extends Emitter {
 
   end(reason = 'hangup') {
     const c = this.call; if (!c) return;
-    if (reason === 'hangup' || reason === 'noanswer') this.hub.sendCtl(c.peer, { t: 'call-end', id: c.id });
+    if (reason !== 'lost') this.hub.sendCtl(c.peer, { t: 'call-end', id: c.id });          // always tell the other end, so neither side is left on a dead call
     this._drop(); this.emit('ended', c, reason);
   }
 
   setMuted(v) { const c = this.call; if (!c) return; c.muted = v; c.local.getAudioTracks().forEach(t => { t.enabled = !v; }); this.emit('update', c); }
   setCamera(v) { const c = this.call; if (!c || !c.video) return; c.camOff = !v; c.local.getVideoTracks().forEach(t => { t.enabled = v; }); this.emit('update', c); }
+
+  // Turns a voice call into a video call (or adds your camera to a call where only they sent video).
+  async enableCamera() {
+    const c = this.call;
+    if (!c || c.status !== 'active' || c.local?.getVideoTracks().length) return;
+    const pc = this.hub.linkTo(c.peer)?.pc; if (!pc) return;
+    let cam;
+    try { cam = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } }); }
+    catch (e) { this.emit('error', e?.name === 'NotFoundError' ? 'No camera was found on this device.' : e?.name === 'NotAllowedError' ? 'The browser blocked the camera. Click the lock icon next to the address, allow it for this site, then try again.' : e?.name === 'NotReadableError' ? 'The camera is in use by another app.' : 'Could not turn on the camera.'); return; }
+    if (this.call !== c) { cam.getTracks().forEach(t => t.stop()); return; }          // the call ended while the permission prompt was open
+    const track = cam.getVideoTracks()[0];
+    c.local.addTrack(track); pc.addTrack(track, c.local);
+    c.video = true; c.camOff = false;
+    this.hub.sendCtl(c.peer, { t: 'call-video', id: c.id });
+    this.emit('update', c);
+  }
 
   async toggleScreen() {
     const c = this.call; if (!c || c.status !== 'active') return;
@@ -122,6 +138,9 @@ export class CallManager extends Emitter {
         break;
       case 'call-end':
         if (c && c.id === m.id) { this._drop(); this.emit('ended', c, c.status === 'ringing' ? 'missed' : 'ended-by-peer'); }
+        break;
+      case 'call-video':
+        if (c && c.id === m.id) { c.video = true; this.emit('update', c); }
         break;
       case 'call-screen':
         if (c && c.id === m.id) { c.screenStreamId = m.stream; if (!m.stream) c.remoteScreen = null; this.emit('update', c); }

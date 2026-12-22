@@ -430,3 +430,4 @@ button.member:hover { background: var(--s2); }
 .lp-b b { font-weight: 600; font-size: var(--fs-s); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .lp-b small { color: var(--text-2); font-size: var(--fs-xs); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .lp-b em { font-style: normal; color: var(--text-3); font-size: 11px; }
+.call-sound { position: absolute; left: 50%; top: 84px; translate: -50% 0; z-index: 3; }

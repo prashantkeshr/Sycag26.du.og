@@ -21,13 +21,15 @@ export function xferRow(rec) {
   switch (rec.status) {
     case 'waiting': sub = out ? `Waiting for ${esc(peer)} to accept` : `${esc(peer)} is waiting for you`; break;
     case 'active': sub = `${Math.round(pct * 100)}% · ${formatRate(rec.speed)} · ${formatEta(rec.eta)} left`; break;
-    case 'paused': sub = `${Math.round(pct * 100)}% · Paused, reconnecting…`; cls += ' paused'; ico = 'refresh-cw'; break;
+    case 'paused': sub = rec.manualPause ? `${Math.round(pct * 100)}% · Paused${rec.pausedBy === 'them' ? ' by ' + esc(peer) : ''}` : `${Math.round(pct * 100)}% · Paused, reconnecting…`; cls += ' paused'; ico = rec.manualPause ? 'pause' : 'refresh-cw'; break;
     case 'done': sub = `${out ? 'Sent to' : 'Received from'} ${esc(peer)} · ${formatBytes(rec.total)}`; cls += ' done'; ico = 'check'; break;
     case 'declined': sub = `${esc(peer)} declined`; cls += ' fail'; ico = 'x'; break;
     case 'cancelled': sub = 'Cancelled'; cls += ' fail'; ico = 'x'; break;
     case 'failed': sub = esc(rec.error || 'Failed'); cls += ' fail'; ico = 'triangle-alert'; break;
   }
-  if (['waiting', 'active', 'paused'].includes(rec.status)) actions = `<button class="iconbtn" data-act="cancel" data-x="${rec.x}" aria-label="Cancel">${icon('x', 's')}</button>`;
+  if (rec.status === 'active') actions = `<button class="iconbtn" data-act="pause" data-x="${rec.x}" aria-label="Pause">${icon('pause', 's')}</button>`;
+  if (rec.status === 'paused' && rec.manualPause) actions = `<button class="iconbtn" data-act="resume" data-x="${rec.x}" aria-label="Resume">${icon('play', 's')}</button>`;
+  if (['waiting', 'active', 'paused'].includes(rec.status)) actions += `<button class="iconbtn" data-act="cancel" data-x="${rec.x}" aria-label="Cancel">${icon('x', 's')}</button>`;
   if (rec.status === 'done' && !out && rec.files.some(f => f.result?.file && !f.saved)) actions = (zippable(rec) ? `<button class="btn sm ghost" data-act="zip" data-x="${rec.x}" title="Save all files as one ZIP">${icon('archive', 's')}ZIP</button>` : '') + `<button class="btn sm" data-act="save" data-x="${rec.x}">${icon('download', 's')}Save</button>`;
   return `<div class="xfer ${cls}"><div class="ring">${ringSvg(rec.status === 'done' ? 1 : pct)}${icon(ico)}</div>
     <div class="title">${esc(title)}</div><div class="row-actions">${actions}</div><div class="sub">${sub}</div></div>`;
@@ -182,6 +184,8 @@ export function initSend() {
     if (b.dataset.peer) return openPeerSheet(b.dataset.peer, { info });
     const rec = xfer.get(b.dataset.x); if (!rec) return;
     if (b.dataset.act === 'cancel') xfer.cancel(rec.x);
+    if (b.dataset.act === 'pause') xfer.pause(rec.x);
+    if (b.dataset.act === 'resume') xfer.resume(rec.x);
     if (b.dataset.act === 'save') { saveReceived(rec); renderPanel(); }
     if (b.dataset.act === 'zip') saveZip(rec).then(renderPanel);
   });
