@@ -1,4 +1,4 @@
-import { hub, settings } from '../app.js';
+import { hub, settings, pwa, bus } from '../app.js';
 import { trust } from '../core/trust.js';
 import { h, icon, toast } from './dom.js';
 import { mark } from './marks.js';
@@ -82,10 +82,23 @@ export function mount(root) {
     return box;
   }
 
+  const installBox = h('div.install');
+  const paintInstall = () => {
+    installBox.innerHTML = '';
+    if (pwa.installed) { installBox.append(h('span.badge', { html: `${icon('circle-check', 's')}Installed` })); return; }
+    if (pwa.deferred) { installBox.append(h('button.btn.primary.sm', { onclick: async () => { const e = pwa.deferred; pwa.deferred = null; e.prompt(); await e.userChoice.catch(() => {}); paintInstall(); }, html: `${icon('download', 's')}Install` })); return; }
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    installBox.append(h('small.muted', null, ios ? 'Tap Share, then Add to Home Screen.' : 'Open your browser menu and choose Install app.'));
+  };
+  paintInstall(); bus.on('pwa', paintInstall);
+
   page.append(
     h('header.page-head', null, h('div', null, h('h1', null, 'Settings'), h('p.muted', null, 'Everything is stored on this device.'))),
     section('This device',
       h('div.me-row', null, h('div', { html: mark(hub.me.id, hub.me.kind, 56) }), h('div.grow-t', null, h('label.lbl', { for: 'nm' }, 'Name shown to other devices'), Object.assign(name, { id: 'nm' }))),
+    ),
+    section('App',
+      row('Install Dhurta Sync', 'Opens in its own window, works offline, and appears in your share menu on Android and desktop Chrome.', installBox),
     ),
     section('Appearance',
       row('Theme', null, themes),
@@ -99,6 +112,9 @@ export function mount(root) {
       row('Bundle several files as a ZIP', 'When saving automatically, a transfer of two or more files becomes one ZIP.', toggle('zipMulti')),
     ),
     section('Trusted devices', trustedList()),
+    section('Links',
+      row('Show a preview when I send a link', 'Adds the page title and a small picture to links you send. Your device looks the link up once through the public service microlink.io, which sees the address, and sends the card along, so the other device never contacts the site. Off by default.', toggle('linkPreviews', i => toast(i.checked ? 'Link previews are on' : 'Link previews are off', { ico: 'link' }))),
+    ),
     section('Clipboard',
       row('Sync clipboard between my devices', 'Text you copy on another device is sent here when you return to this tab, and the other way round. Both devices must turn this on. Clipboards often hold passwords, so leave it off on any device other people use.', toggle('clipSync', async input => {
         if (input.checked) {

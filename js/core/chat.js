@@ -1,5 +1,6 @@
 import { Emitter, uid } from './util.js';
 import { store } from '../store.js';
+import { extractUrl, fetchPreview, cleanPreview } from './linkpreview.js';
 
 const TYPING_TTL = 3500;
 
@@ -12,11 +13,13 @@ export class ChatManager extends Emitter {
     this.unread = new Map();
     this.typing = new Map();
     this.open = null;                 // peer id whose thread is on screen
+    this.previewsOn = () => false;     // set by the app: whether to look up link previews
     this._lastTypingSent = 0;
     hub.on('link:ctl', (id, m) => {
       if (m.t === 'chat') this._receive(id, m);
       else if (m.t === 'typing') this._typing(id);
       else if (m.t === 'chat-del') this._remoteDelete(id, m);
+      else if (m.t === 'chat-lp') this._remotePreview(id, m);
     });
   }
 
@@ -33,6 +36,7 @@ export class ChatManager extends Emitter {
     msg.failed = !ok;
     store.put('chat', msg);
     this.emit('message', msg);
+    this._preview(msg);
     return msg;
   }
 
@@ -47,6 +51,27 @@ export class ChatManager extends Emitter {
     this.emit('message', msg);
     if (dir === 'in') this.emit('unread');
     return msg;
+  }
+
+  // Looks the first link up on this device and sends the card to the other one as an update.
+  async _preview(msg) {
+    const url = extractUrl(msg.text);
+    if (!url || !this.previewsOn()) return;
+    const lp = await fetchPreview(url);
+    if (!lp) return;
+    msg.lp = lp;
+    await store.put('chat', msg);
+    this.emit('updated', msg);
+    this.hub.sendCtl(msg.peer, { t: 'chat-lp', id: msg.id, lp });
+  }
+
+  async _remotePreview(from, m) {
+    const row = (await this.history(from)).find(x => x.id === String(m.id));
+    const lp = cleanPreview(m.lp);
+    if (!row || row.dir !== 'in' || !lp) return;
+    row.lp = lp;
+    await store.put('chat', row);
+    this.emit('updated', row);
   }
 
   notifyTyping(peerId) {

@@ -13,6 +13,11 @@ export const chat = new ChatManager(hub);
 export const calls = new CallManager(hub);
 export const bus = new Emitter();
 
+// Installing as an app: the browser offers the install prompt once, so keep it until the user asks for it.
+export const pwa = { deferred: null, installed: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true };
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); pwa.deferred = e; bus.emit('pwa'); });
+addEventListener('appinstalled', () => { pwa.installed = true; pwa.deferred = null; bus.emit('pwa'); });
+
 // Everything that passes between two devices lands in their conversation: text sent as a
 // transfer, clipboard sends, and calls.
 xfer.on('text', t => chat.record(t.peer, 'in', t.text, { via: 'text' }));
@@ -46,7 +51,7 @@ hub.on('peer:update', p => known.touch(p));
 // ── Settings ──
 const DEFAULTS = {
   theme: 'midnight', accent: 'cyan', scale: 'default', motion: 'auto',
-  sounds: true, notify: false, autoAccept: 'ask', autoSave: false, zipMulti: false, clipSync: false, relayOnly: false, turn: '',
+  sounds: true, notify: false, linkPreviews: false, autoAccept: 'ask', autoSave: false, zipMulti: false, clipSync: false, relayOnly: false, turn: '',
 };
 
 class Settings extends Emitter {
@@ -55,6 +60,7 @@ class Settings extends Emitter {
   set(k, val) { this.v[k] = val; ls.set('settings', this.v); if (k === 'relayOnly') ls.set('relayOnly', val); this.emit('change', k, val); apply(); }
 }
 export const settings = new Settings();
+chat.previewsOn = () => settings.v.linkPreviews;
 export const clip = new ClipboardSync(hub, () => settings.v.clipSync);
 
 export function apply() {

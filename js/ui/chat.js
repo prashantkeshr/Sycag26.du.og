@@ -80,6 +80,7 @@ export function mount(root) {
     }
   }
 
+  const previewHtml = lp => lp ? `<a class="lp" href="${esc(lp.url)}" target="_blank" rel="noopener noreferrer">${lp.img ? `<img src="${lp.img}" alt="" loading="lazy">` : ''}<span class="lp-b"><b>${esc(lp.title || lp.host)}</b>${lp.desc ? `<small>${esc(lp.desc)}</small>` : ''}<em>${esc(lp.site || lp.host)}</em></span></a>` : '';
   const moreBtn = `<button class="msg-more" type="button" data-act="menu" aria-label="Message options">${icon('chevron-down', 's')}</button>`;
 
   function ensureDay(at) {
@@ -96,7 +97,7 @@ export function mount(root) {
     const group = prev && prev.dir === m.dir && m.at - prev.at < 180000;
     const copy = m.via === 'text' ? `<button class="bubble-copy" data-act="copy" data-id="${m.id}" aria-label="Copy text">${icon('copy', 's')}Copy</button>` : '';
     const tick = m.dir === 'out' ? (m.failed ? '<i class="bad" title="Not delivered">!</i>' : icon('check', 's')) : '';
-    return h('div.msg.' + m.dir + (group ? '.grouped' : ''), { dataset: { id: m.id }, html: `${moreBtn}<div class="bubble"><span class="txt">${linkify(m.text)}</span><span class="tm">${m.failed ? 'Not delivered ' : ''}${clock(m.at)}${tick}</span></div>${copy}` });
+    return h('div.msg.' + m.dir + (group ? '.grouped' : ''), { dataset: { id: m.id }, html: `${moreBtn}<div class="bubble">${previewHtml(m.lp)}<span class="txt">${linkify(m.text)}</span><span class="tm">${m.failed ? 'Not delivered ' : ''}${clock(m.at)}${tick}</span></div>${copy}` });
   }
 
   // ── File and media bubbles ──
@@ -429,6 +430,14 @@ export function mount(root) {
       if (m.dir === 'in' && m.kind !== 'call') chat.markRead(m.peer);
     }
     renderList();
+  });
+  chat.on('updated', m => {
+    if (m.peer !== current) return;
+    const node = el.msgs.querySelector(`.msg[data-id="${m.id}"]`); if (!node) return;
+    const near = el.msgs.scrollHeight - el.msgs.scrollTop - el.msgs.clientHeight < 200;
+    const fresh = bubble(m, node.classList.contains('grouped') ? { dir: m.dir, at: m.at - 1000 } : null);
+    node.replaceWith(fresh);
+    if (near) el.msgs.scrollTop = el.msgs.scrollHeight;
   });
   let listT = 0;
   xfer.on('update', r => {

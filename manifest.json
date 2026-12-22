@@ -1,23 +1,36 @@
 {
   "name": "Dhurta Sync",
   "short_name": "Dhurta Sync",
-  "description": "Send files and messages straight between your devices. No accounts, no uploads, no servers in the middle.",
+  "description": "Send files, chat and call straight between your devices. No accounts, no uploads, no servers in the middle.",
   "id": "/",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#070b18",
-  "theme_color": "#070b18",
+  "background_color": "#071126",
+  "theme_color": "#071126",
   "lang": "en",
   "categories": [
     "utilities",
-    "productivity"
+    "productivity",
+    "social"
   ],
   "icons": [
     {
+      "src": "assets/icon-144.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "assets/icon-192.png",
       "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-384.png",
+      "sizes": "384x384",
       "type": "image/png",
       "purpose": "any"
     },
@@ -28,15 +41,28 @@
       "purpose": "any"
     },
     {
+      "src": "assets/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
       "src": "assets/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "assets/icon-monochrome-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "monochrome"
     }
   ],
   "shortcuts": [
     {
       "name": "Send files",
+      "short_name": "Send files",
       "url": "/#/send",
       "icons": [
         {
@@ -47,7 +73,30 @@
     },
     {
       "name": "Chat",
+      "short_name": "Chat",
       "url": "/#/chat",
+      "icons": [
+        {
+          "src": "assets/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Devices",
+      "short_name": "Devices",
+      "url": "/#/devices",
+      "icons": [
+        {
+          "src": "assets/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "History",
+      "short_name": "History",
+      "url": "/#/history",
       "icons": [
         {
           "src": "assets/icon-192.png",
@@ -73,5 +122,16 @@
         }
       ]
     }
-  }
+  },
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "launch_handler": {
+    "client_mode": [
+      "focus-existing",
+      "auto"
+    ]
+  },
+  "prefer_related_applications": false
 }

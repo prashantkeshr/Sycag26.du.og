@@ -1,13 +1,19 @@
 /* Dhurta Sync service worker.
    Pages and scripts are fetched network-first so a new release is picked up immediately;
    the cache is only the offline fallback. Signalling and WebRTC traffic never pass through here. */
-const CACHE = 'dhurta-v19';
+const CACHE = 'dhurta-v20';
 const SHELL = [
   './',
   './index.html',
   './manifest.json',
   './assets/logo.png',
   './assets/icon-192.png',
+  './assets/icon-144.png',
+  './assets/icon-512.png',
+  './assets/icon-maskable-192.png',
+  './assets/favicon.svg',
+  './assets/favicon.ico',
+  './assets/apple-touch-icon.png',
   './css/app.css',
   './css/base.css',
   './css/tokens.css',
@@ -20,6 +26,7 @@ const SHELL = [
   './js/core/clipboard.js',
   './js/core/crypto.js',
   './js/core/hub.js',
+  './js/core/linkpreview.js',
   './js/core/opfs-worker.js',
   './js/core/qrpair.js',
   './js/core/peer.js',
