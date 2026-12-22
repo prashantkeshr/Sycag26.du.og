@@ -78,6 +78,7 @@ export function mount(root) {
     section('Receiving',
       row('Incoming files', 'Choose whether to confirm each transfer.', segment('autoAccept', [['ask', 'Ask me'], ['paired', 'Paired devices'], ['always', 'Always']])),
       row('Save automatically', 'Download files as soon as they finish.', toggle('autoSave')),
+      row('Bundle several files as a ZIP', 'When saving automatically, a transfer of two or more files becomes one ZIP.', toggle('zipMulti')),
     ),
     section('Alerts',
       row('Sounds', 'A soft chime for incoming files and messages.', toggle('sounds', i => { if (i.checked) sounds.message(); })),

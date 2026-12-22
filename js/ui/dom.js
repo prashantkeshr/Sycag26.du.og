@@ -37,7 +37,13 @@ export function toast(message, { ico = 'circle-check', ms = 3200 } = {}) {
   const el = h('div.toast', { html: `${icon(ico, 's')}<span>${esc(message)}</span>` });
   box.append(el);
   while (box.children.length > 3) box.firstChild.remove();
-  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 260); }, ms);
+  setTimeout(() => dismissToast(el), ms);
+  return el;
+}
+
+export function dismissToast(el) {
+  if (!el || el.classList.contains('out')) return;
+  el.classList.add('out'); setTimeout(() => el.remove(), 260);
 }
 
 let dialogCount = 0;

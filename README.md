@@ -16,6 +16,7 @@ A space stays paired, so your devices find each other again on every visit.
 
 - **Transfers** — multiple files and folders, any size, parallel channels, per-block SHA-256 verification, written to disk as they arrive (OPFS, File System Access, or memory fallback). Cancel from either end. If the connection drops, transfers pause and resume from the last verified block once the devices reconnect (up to two minutes).
 - **Chat** — per-device conversations with typing indicator, stored locally.
+- **ZIP:** save a multi-file transfer as one ZIP (store-only, ZIP64 for huge files), by button or automatically.
 - **Text and links** — send or paste to send.
 - **Spaces and devices** — several spaces, rename, QR, leave, devices seen before.
 - **History** — names and sizes only, never file contents.

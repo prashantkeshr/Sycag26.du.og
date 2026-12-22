@@ -5,7 +5,7 @@ import { mark } from './marks.js';
 import { LinkStage } from './fields.js';
 import { buildPair, connectedPeers, openPeerSheet, pathLabel, pickPeer, sendFiles, showIncoming, openPairDialog } from './dialogs.js';
 import { info, activityMap, totals } from './uistate.js';
-import { saveReceived } from './save.js';
+import { saveReceived, saveZip, zippable } from './save.js';
 
 let stage, nodesEl, pairEl, panelEl, sparkCanvas, speedEl, xferEl, devEl, handleEl;
 const samples = new Array(60).fill(0);
@@ -27,7 +27,7 @@ export function xferRow(rec) {
     case 'failed': sub = esc(rec.error || 'Failed'); cls += ' fail'; ico = 'triangle-alert'; break;
   }
   if (['waiting', 'active', 'paused'].includes(rec.status)) actions = `<button class="iconbtn" data-act="cancel" data-x="${rec.x}" aria-label="Cancel">${icon('x', 's')}</button>`;
-  if (rec.status === 'done' && !out && rec.files.some(f => f.result?.file && !f.saved)) actions = `<button class="btn sm" data-act="save" data-x="${rec.x}">${icon('download', 's')}Save</button>`;
+  if (rec.status === 'done' && !out && rec.files.some(f => f.result?.file && !f.saved)) actions = (zippable(rec) ? `<button class="btn sm ghost" data-act="zip" data-x="${rec.x}" title="Save all files as one ZIP">${icon('archive', 's')}ZIP</button>` : '') + `<button class="btn sm" data-act="save" data-x="${rec.x}">${icon('download', 's')}Save</button>`;
   return `<div class="xfer ${cls}"><div class="ring">${ringSvg(rec.status === 'done' ? 1 : pct)}${icon(ico)}</div>
     <div class="title">${esc(title)}</div><div class="row-actions">${actions}</div><div class="sub">${sub}</div></div>`;
 }
@@ -158,6 +158,7 @@ export function initSend() {
     const rec = xfer.get(b.dataset.x); if (!rec) return;
     if (b.dataset.act === 'cancel') xfer.cancel(rec.x);
     if (b.dataset.act === 'save') { saveReceived(rec); renderPanel(); }
+    if (b.dataset.act === 'zip') saveZip(rec).then(renderPanel);
   });
 
   const refresh = () => { renderNodes(); renderPanel(); };

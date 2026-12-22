@@ -5,7 +5,7 @@ import { mark } from './ui/marks.js';
 import { initSend } from './ui/send.js';
 import { openPairDialog, showIncoming, showReceivedText, joinWithCode } from './ui/dialogs.js';
 import { activityMap } from './ui/uistate.js';
-import { saveReceived } from './ui/save.js';
+import { saveReceived, saveZip, zippable } from './ui/save.js';
 import { sounds } from './ui/sound.js';
 import { formatCode, codeFromLocation } from './core/crypto.js';
 import { store } from './store.js';
@@ -116,7 +116,7 @@ xfer.on('incoming', rec => {
 xfer.on('text', t => { sounds.message(); attention('Text received', t.text.slice(0, 80)); showReceivedText(t); });
 xfer.on('done', rec => {
   sounds.done();
-  if (rec.dir === 'in' && settings.get('autoSave')) saveReceived(rec);
+  if (rec.dir === 'in' && settings.get('autoSave')) (settings.get('zipMulti') && zippable(rec) ? saveZip(rec) : saveReceived(rec));
   else if (rec.dir === 'in') toast(`Received ${rec.files.length > 1 ? rec.files.length + ' files' : rec.files[0].name}`, { ico: 'download' });
 });
 xfer.on('update', rec => {
