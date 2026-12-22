@@ -14,7 +14,7 @@ A space stays paired, so your devices find each other again on every visit.
 
 ## Features
 
-- **Transfers** — multiple files and folders, any size, parallel channels, per-block SHA-256 verification, written to disk as they arrive (OPFS, File System Access, or memory fallback). Cancel from either end.
+- **Transfers** — multiple files and folders, any size, parallel channels, per-block SHA-256 verification, written to disk as they arrive (OPFS, File System Access, or memory fallback). Cancel from either end. If the connection drops, transfers pause and resume from the last verified block once the devices reconnect (up to two minutes).
 - **Chat** — per-device conversations with typing indicator, stored locally.
 - **Text and links** — send or paste to send.
 - **Spaces and devices** — several spaces, rename, QR, leave, devices seen before.
@@ -62,5 +62,6 @@ Open `http://localhost:5173/`. To simulate two devices on one machine, open `/?p
 ## Known limits
 
 - Both devices must be online together; there is no queue or cloud storage.
+- Resume survives dropped connections, not a closed or reloaded tab. Reloading either page ends the transfer.
 - Safari and iOS buffer incoming files in memory, so very large files may fail there.
 - Public MQTT brokers are used for discovery only, and can be unavailable; the app uses four to reduce that risk.

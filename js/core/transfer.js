@@ -9,6 +9,7 @@ const HEADER = 12;
 const MAX_INLINE_TEXT = 60000;
 const PROGRESS_MS = 120;
 const ACK_MS = 250;
+const PAUSE_LIMIT_MS = 120000;         // how long a dropped transfer waits for the link to return
 
 const blocksIn = size => Math.max(1, Math.ceil(size / BLOCK));
 
@@ -37,13 +38,16 @@ export class TransferManager extends Emitter {
     this._n = (Math.random() * 0xffffff) | 0;
     hub.on('link:ctl', (id, m) => this._onCtl(id, m));
     hub.on('link:frame', (id, buf) => this._onFrame(id, buf));
-    hub.on('link:state', (id, s) => { if (s !== 'connected' && s !== 'unstable') this._peerGone(id, 'Connection lost'); });
+    hub.on('link:state', (id, s) => {
+      if (s === 'connected') this._onReconnect(id);
+      else if (s !== 'unstable') this._peerGone(id, 'Connection lost');
+    });
     hub.on('link:failed', id => this._peerGone(id, 'Connection lost'));
-    hub.on('peer:remove', id => this._peerGone(id, 'Device left'));
+    hub.on('peer:remove', id => this._peerGone(id, 'Device left', true));
     addEventListener('beforeunload', e => { if (this.active().length) { e.preventDefault(); e.returnValue = ''; } });
   }
 
-  active() { return [...this.items.values()].filter(r => r.status === 'active' || r.status === 'waiting'); }
+  active() { return [...this.items.values()].filter(r => ['active', 'waiting', 'paused'].includes(r.status)); }
   get(x) { return this.items.get(x); }
 
   // ───────────────────────── sending ─────────────────────────
@@ -60,7 +64,7 @@ export class TransferManager extends Emitter {
     }));
     const total = manifest.reduce((a, f) => a + f.size, 0);
     const rec = this._record(x, 'out', peerId, manifest, total);
-    this._out.set(x, { files, n, link, cancelled: false, acked: new Set(), bytesAcked: 0 });
+    this._out.set(x, { files, n, cancelled: false, acked: new Set(), gen: 0 });
     this._byNum.set(`${peerId}:${n}`, x);
     this.hub.sendCtl(peerId, { t: 'x-offer', x, n, files: manifest, total });
     this.emit('update', rec);
@@ -77,22 +81,30 @@ export class TransferManager extends Emitter {
     return this.sendFiles(peerId, [f]);
   }
 
-  async _pump(x) {
+  // Streams every accepted file. `have` maps file index -> Set of blocks the receiver already
+  // holds and verified (used when resuming after a dropped connection).
+  async _pump(x, have = {}) {
     const s = this._out.get(x), rec = this.items.get(x);
     if (!s || !rec) return;
-    const { link, n } = s;
+    const gen = ++s.gen, n = s.n;
+    const stale = () => s.cancelled || s.gen !== gen;
+    const link = this.hub.linkTo(rec.peer);
     try {
-      for (const f of s.files.map((file, i) => ({ file, i })).filter(({ i }) => s.accepted.has(i))) {
-        const { file, i } = f;
-        const nBlocks = blocksIn(file.size);
-        let next = this._readBlock(file, 0);
-        for (let b = 0; b < nBlocks; b++) {
-          if (s.cancelled) return;
+      if (!link?.open) throw new Error('closed');
+      for (const { file, i } of s.files.map((file, i) => ({ file, i })).filter(({ i }) => s.accepted.has(i) && !s.acked.has(i))) {
+        const skip = have[i] || new Set();
+        const todo = [];
+        for (let b = 0; b < blocksIn(file.size); b++) if (!skip.has(b)) todo.push(b);
+        let next = todo.length ? this._readBlock(file, todo[0]) : null;
+        for (let k = 0; k < todo.length; k++) {
+          if (stale()) return;
+          const b = todo[k];
           const { data, hash } = await next;
-          if (b + 1 < nBlocks) next = this._readBlock(file, b + 1);
+          if (k + 1 < todo.length) next = this._readBlock(file, todo[k + 1]);
+          if (stale()) return;
           this.hub.sendCtl(rec.peer, { t: 'x-blk', x, i, b, h: hash });
           for (let c = 0, off = 0; off < data.byteLength; c++, off += CHUNK) {
-            if (s.cancelled) return;
+            if (stale()) return;
             const len = Math.min(CHUNK, data.byteLength - off);
             const frame = new Uint8Array(HEADER + len);
             const dv = new DataView(frame.buffer);
@@ -101,10 +113,13 @@ export class TransferManager extends Emitter {
             await link.sendFrame(frame.buffer);
           }
         }
+        if (stale()) return;
         this.hub.sendCtl(rec.peer, { t: 'x-file-done', x, i });
       }
     } catch (e) {
-      if (!s.cancelled) this._fail(x, e.message || 'Transfer interrupted');
+      // A dead link pauses the transfer (see _peerGone); anything else is a real failure.
+      if (!stale() && rec.status === 'active' && this.hub.linkTo(rec.peer)?.open) this._fail(x, e.message || 'Transfer interrupted');
+      else if (!stale() && rec.status === 'active') this._pause(rec);
     }
   }
 
@@ -125,7 +140,7 @@ export class TransferManager extends Emitter {
         if (!want.includes(f.i)) continue;
         const fs = st.files[f.i] = {
           meta: f, sink: await createSink(f, { handle: opts.handles?.[f.i] }),
-          got: new Set(), bytes: 0, blocks: new Map(), hashes: new Map(), verified: 0, nBlocks: blocksIn(f.size),
+          got: new Set(), bytes: 0, blocks: new Map(), hashes: new Map(), verified: 0, ok: new Set(), epoch: 0, nBlocks: blocksIn(f.size),
           nChunks: Math.max(1, Math.ceil(f.size / CHUNK)), done: false,
         };
         if (f.size === 0) { fs.nChunks = 0; }
@@ -149,7 +164,7 @@ export class TransferManager extends Emitter {
 
   cancel(x) {
     const rec = this.items.get(x);
-    if (!rec || !['waiting', 'active'].includes(rec.status)) return;
+    if (!rec || !['waiting', 'active', 'paused'].includes(rec.status)) return;
     this.hub.sendCtl(rec.peer, { t: 'x-cancel', x });
     this._end(x, 'cancelled');
   }
@@ -181,11 +196,14 @@ export class TransferManager extends Emitter {
     const want = fs.hashes.get(b);
     if (blk.count < expected || !want) return;
     blk.checking = true;
+    const epoch = fs.epoch;
     const joined = new Uint8Array(blk.parts.reduce((a, p) => a + p.byteLength, 0));
     let o = 0; for (const p of blk.parts) { joined.set(new Uint8Array(p), o); o += p.byteLength; }
     const got = toHex(await sha256(joined));
+    if (fs.epoch !== epoch) return;          // the transfer was paused and rebuilt meanwhile
     fs.blocks.delete(b);
     if (got !== want) return this._failIntegrity(x, i);
+    fs.ok.add(b);
     fs.verified++;
     this._maybeFinish(x, i);
   }
@@ -228,6 +246,10 @@ export class TransferManager extends Emitter {
       case 'x-offer': return this._onOffer(peerId, m);
     }
     const rec = this.items.get(m.x);
+    if (m.t === 'x-resume' && (!rec || !['active', 'paused'].includes(rec.status))) {
+      this.hub.sendCtl(peerId, { t: 'x-cancel', x: m.x });          // we cancelled while the link was down
+      return;
+    }
     if (!rec || rec.peer !== peerId) return;
     switch (m.t) {
       case 'x-accept': return this._onAccept(rec, m);
@@ -258,6 +280,7 @@ export class TransferManager extends Emitter {
         return;
       }
       case 'x-done': return;
+      case 'x-resume': return this._onResume(rec, m);
     }
   }
 
@@ -335,6 +358,7 @@ export class TransferManager extends Emitter {
     const rec = this.items.get(x);
     if (!rec || ['done', 'failed', 'cancelled', 'declined'].includes(rec.status)) return;
     rec.status = status; rec.error = error; rec.endedAt = Date.now(); rec.speed = 0; rec.eta = null;
+    clearTimeout(rec._pauseTimer);
     const s = this._out.get(x); if (s) s.cancelled = true;
     const st = this._in.get(x);
     if (st) for (const fs of Object.values(st.files)) if (!fs.done) fs.sink.discard();
@@ -347,14 +371,111 @@ export class TransferManager extends Emitter {
     if (st) { clearInterval(st.timer); }
   }
 
-  _peerGone(peerId, why) {
+  // A dropped link pauses running transfers instead of failing them. The hub reconnects on
+  // its own; when the link is back the receiver reports what it already holds and the sender
+  // continues from there. If the link does not return in time, the transfer fails.
+  _peerGone(peerId, why, hard = false) {
     for (const rec of this.items.values()) {
-      if (rec.peer === peerId && ['waiting', 'active'].includes(rec.status)) this._end(rec.x, 'failed', why);
+      if (rec.peer !== peerId) continue;
+      if (hard || rec.status === 'waiting') { if (['waiting', 'active', 'paused'].includes(rec.status)) this._end(rec.x, 'failed', why); }
+      else if (rec.status === 'active') this._pause(rec);
     }
+  }
+
+  _pause(rec) {
+    if (rec.status !== 'active') return;
+    rec.status = 'paused'; rec.speed = 0; rec.eta = null;
+    const s = this._out.get(rec.x); if (s) s.gen++;                  // stops the sender's pump
+    const st = this._in.get(rec.x); if (st) clearInterval(st.timer);
+    clearTimeout(rec._pauseTimer);
+    rec._pauseTimer = setTimeout(() => this._end(rec.x, 'failed', 'Connection lost'), PAUSE_LIMIT_MS);
+    this.emit('update', rec);
+  }
+
+  _onReconnect(peerId) {
+    for (const rec of this.items.values()) {
+      if (rec.peer === peerId && rec.dir === 'in' && rec.status === 'paused') this._resumeIn(rec.x);
+    }
+  }
+
+  // Receiver: keep only what has been verified, then tell the sender exactly what is missing.
+  _resumeIn(x) {
+    const rec = this.items.get(x), st = this._in.get(x);
+    if (!rec || !st) return;
+    const have = {}, done = [];
+    st.bytes = 0;
+    for (const f of rec.files) {
+      const fs = st.files[f.i]; if (!fs) continue;
+      if (fs.done) { st.bytes += f.size; done.push(f.i); continue; }
+      fs.epoch++; fs.blocks.clear(); fs.sawDone = false;
+      fs.got = new Set(); fs.bytes = 0;
+      for (const b of fs.ok) {
+        const first = b * BLOCK_CHUNKS, last = Math.min(fs.nChunks, first + BLOCK_CHUNKS);
+        for (let c = first; c < last; c++) fs.got.add(c);
+        fs.bytes += Math.min(BLOCK, f.size - b * BLOCK);
+      }
+      st.bytes += fs.bytes;
+      have[f.i] = toRanges(fs.ok);
+    }
+    clearTimeout(rec._pauseTimer);
+    rec.status = 'active'; rec.bytes = st.bytes; rec._lastBytes = st.bytes; rec._lastT = performance.now();
+    this._tickIn(x);
+    this._sendWhenOpen(rec, { t: 'x-resume', x, have, done });
+    this.emit('update', rec);
+  }
+
+  // The link can report "connected" a moment before its control channel accepts messages.
+  _sendWhenOpen(rec, msg, tries = 40) {
+    if (this.hub.sendCtl(rec.peer, msg) || tries <= 0 || rec.status !== 'active') return;
+    setTimeout(() => this._sendWhenOpen(rec, msg, tries - 1), 250);
+  }
+
+  // Sender: continue with only the blocks the receiver does not have.
+  _onResume(rec, m) {
+    const s = this._out.get(rec.x);
+    if (!s || !['active', 'paused'].includes(rec.status)) return;
+    for (const i of m.done || []) {
+      if (!s.accepted.has(i)) continue;
+      s.acked.add(i);
+      const f = rec.files.find(f => f.i === i); if (f) f.done = true;
+    }
+    if ([...s.accepted].every(i => s.acked.has(i))) { this.hub.sendCtl(rec.peer, { t: 'x-done', x: rec.x }); return this._complete(rec.x); }
+    const have = {};
+    let bytes = 0;
+    for (const f of rec.files) {
+      if (s.acked.has(f.i)) { bytes += f.size; continue; }
+      const set = fromRanges(m.have?.[f.i], Math.ceil(f.size / BLOCK));
+      have[f.i] = set;
+      for (const b of set) bytes += Math.min(BLOCK, f.size - b * BLOCK);
+    }
+    clearTimeout(rec._pauseTimer);
+    rec.status = 'active'; rec.bytes = bytes; rec._lastBytes = bytes; rec._lastT = performance.now();
+    this.emit('update', rec);
+    this._pump(rec.x, have);
   }
 
   clearFinished() {
     for (const [x, r] of this.items) if (!['waiting', 'active'].includes(r.status)) { this.items.delete(x); this._in.delete(x); this._out.delete(x); }
     this.emit('cleared');
   }
+}
+
+// Sets of block numbers travel as [start, length] runs so even huge files stay tiny on the wire.
+function toRanges(set) {
+  const sorted = [...set].sort((a, b) => a - b), out = [];
+  for (const b of sorted) {
+    const last = out[out.length - 1];
+    if (last && last[0] + last[1] === b) last[1]++; else out.push([b, 1]);
+  }
+  return out;
+}
+
+function fromRanges(ranges, limit) {
+  const set = new Set();
+  if (!Array.isArray(ranges)) return set;
+  for (const r of ranges) {
+    const start = r?.[0] | 0, len = r?.[1] | 0;
+    for (let b = Math.max(0, start); b < Math.min(limit, start + len); b++) set.add(b);
+  }
+  return set;
 }

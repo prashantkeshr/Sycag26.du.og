@@ -20,12 +20,13 @@ export function xferRow(rec) {
   switch (rec.status) {
     case 'waiting': sub = out ? `Waiting for ${esc(peer)} to accept` : `${esc(peer)} is waiting for you`; break;
     case 'active': sub = `${Math.round(pct * 100)}% · ${formatRate(rec.speed)} · ${formatEta(rec.eta)} left`; break;
+    case 'paused': sub = `${Math.round(pct * 100)}% · Paused, reconnecting…`; cls += ' paused'; ico = 'refresh-cw'; break;
     case 'done': sub = `${out ? 'Sent to' : 'Received from'} ${esc(peer)} · ${formatBytes(rec.total)}`; cls += ' done'; ico = 'check'; break;
     case 'declined': sub = `${esc(peer)} declined`; cls += ' fail'; ico = 'x'; break;
     case 'cancelled': sub = 'Cancelled'; cls += ' fail'; ico = 'x'; break;
     case 'failed': sub = esc(rec.error || 'Failed'); cls += ' fail'; ico = 'triangle-alert'; break;
   }
-  if (['waiting', 'active'].includes(rec.status)) actions = `<button class="iconbtn" data-act="cancel" data-x="${rec.x}" aria-label="Cancel">${icon('x', 's')}</button>`;
+  if (['waiting', 'active', 'paused'].includes(rec.status)) actions = `<button class="iconbtn" data-act="cancel" data-x="${rec.x}" aria-label="Cancel">${icon('x', 's')}</button>`;
   if (rec.status === 'done' && !out && rec.files.some(f => f.result?.file && !f.saved)) actions = `<button class="btn sm" data-act="save" data-x="${rec.x}">${icon('download', 's')}Save</button>`;
   return `<div class="xfer ${cls}"><div class="ring">${ringSvg(rec.status === 'done' ? 1 : pct)}${icon(ico)}</div>
     <div class="title">${esc(title)}</div><div class="row-actions">${actions}</div><div class="sub">${sub}</div></div>`;
@@ -36,7 +37,7 @@ function renderPanel() {
   speedEl.innerHTML = `<b>${formatBytes(t.rate).replace(' ', '</b><span>')}/s</span>`;
   if (handleEl) handleEl.querySelector('.hs').innerHTML = t.active ? `<b>${formatRate(t.rate)}</b> <span class="muted">· ${t.active} active</span>` : '<span class="muted">No transfers running</span>';
   const items = [...xfer.items.values()].sort((a, b) => {
-    const live = r => (['active', 'waiting'].includes(r.status) ? 1 : 0);
+    const live = r => (['active', 'waiting', 'paused'].includes(r.status) ? 1 : 0);
     return live(b) - live(a) || b.createdAt - a.createdAt;
   }).slice(0, 8);
   xferEl.innerHTML = items.length ? items.map(xferRow).join('') :
