@@ -1,5 +1,6 @@
 // Lucide outline icons (ISC licence), trimmed to the ones the app uses.
-export const ICONS = {"archive":"<rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\" /> <path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\" /> <path d=\"M10 12h4\" />",
+export const ICONS = {"clipboard-check":"<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\" /> <path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\" /> <path d=\"m9 14 2 2 4-4\" />",
+"archive":"<rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\" /> <path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\" /> <path d=\"M10 12h4\" />",
 "arrow-down":"<path d=\"M12 5v14\" /> <path d=\"m19 12-7 7-7-7\" />",
 "arrow-down-left":"<path d=\"M17 7 7 17\" /> <path d=\"M17 17H7V7\" />",
 "arrow-up":"<path d=\"m5 12 7-7 7 7\" /> <path d=\"M12 19V5\" />",

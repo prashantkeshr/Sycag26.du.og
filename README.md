@@ -17,6 +17,8 @@ A space stays paired, so your devices find each other again on every visit.
 - **Transfers** — multiple files and folders, any size, parallel channels, per-block SHA-256 verification, written to disk as they arrive (OPFS, File System Access, or memory fallback). Cancel from either end. If the connection drops, transfers pause and resume from the last verified block once the devices reconnect (up to two minutes).
 - **Chat** — per-device conversations with typing indicator, stored locally.
 - **ZIP:** save a multi-file transfer as one ZIP (store-only, ZIP64 for huge files), by button or automatically.
+- **Share target:** on Android and desktop Chrome, install the app and share files, text or links to it from any other app's share sheet.
+- **Clipboard:** send what you last copied from the device sheet, or turn on optional sync between your own devices (off by default; both devices must opt in).
 - **Text and links** — send or paste to send.
 - **Spaces and devices** — several spaces, rename, QR, leave, devices seen before.
 - **History** — names and sizes only, never file contents.
@@ -64,5 +66,6 @@ Open `http://localhost:5173/`. To simulate two devices on one machine, open `/?p
 
 - Both devices must be online together; there is no queue or cloud storage.
 - Resume survives dropped connections, not a closed or reloaded tab. Reloading either page ends the transfer.
+- iOS Safari does not support share targets, and clipboard sync needs the clipboard permission and a focused tab.
 - Safari and iOS buffer incoming files in memory, so very large files may fail there.
 - Public MQTT brokers are used for discovery only, and can be unavailable; the app uses four to reduce that risk.

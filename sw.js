@@ -1,7 +1,7 @@
 /* Dhurta Sync service worker.
    Pages and scripts are fetched network-first so a new release is picked up immediately;
    the cache is only the offline fallback. Signalling and WebRTC traffic never pass through here. */
-const CACHE = 'dhurta-v12';
+const CACHE = 'dhurta-v13';
 const SHELL = [
   './',
   './index.html',
@@ -14,15 +14,20 @@ const SHELL = [
   './js/app.js',
   './js/main.js',
   './js/store.js',
+  './js/core/calls.js',
   './js/core/chat.js',
+  './js/core/clipboard.js',
   './js/core/crypto.js',
   './js/core/hub.js',
   './js/core/opfs-worker.js',
   './js/core/peer.js',
+  './js/core/share.js',
   './js/core/signaling.js',
   './js/core/sinks.js',
   './js/core/transfer.js',
   './js/core/util.js',
+  './js/core/zip.js',
+  './js/ui/call.js',
   './js/ui/chat.js',
   './js/ui/devices.js',
   './js/ui/dialogs.js',
@@ -34,6 +39,7 @@ const SHELL = [
   './js/ui/save.js',
   './js/ui/send.js',
   './js/ui/settings.js',
+  './js/ui/share.js',
   './js/ui/sound.js',
   './js/ui/uistate.js',
   './vendor/mqtt.min.js',
@@ -48,8 +54,27 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
+// Receives an OS share (manifest share_target), parks it in a cache for the page, and sends
+// the browser into the app. Mirrors js/core/share.js.
+async function takeShareRequest(req) {
+  try {
+    const form = await req.formData();
+    await caches.delete('dhurta-share');
+    const c = await caches.open('dhurta-share');
+    const files = form.getAll('files').filter(f => f && f.name !== undefined);
+    const meta = { title: String(form.get('title') || ''), text: String(form.get('text') || ''), url: String(form.get('url') || ''), files: [] };
+    for (let i = 0; i < files.length; i++) {
+      meta.files.push({ name: files[i].name, type: files[i].type, mtime: files[i].lastModified || 0 });
+      await c.put('/__share/file/' + i, new Response(files[i], { headers: { 'content-type': files[i].type || 'application/octet-stream' } }));
+    }
+    await c.put('/__share/meta', new Response(JSON.stringify(meta), { headers: { 'content-type': 'application/json' } }));
+  } catch (err) { /* open the app anyway */ }
+  return Response.redirect(new URL('./?share=1', self.registration.scope).href, 303);
+}
+
 self.addEventListener('fetch', e => {
   const req = e.request;
+  if (req.method === 'POST' && new URL(req.url).pathname.endsWith('/share-target')) { e.respondWith(takeShareRequest(req)); return; }
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;           // fonts and brokers go straight to the network

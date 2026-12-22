@@ -135,6 +135,12 @@ export function openPeerSheet(peerId, ui) {
       row('file-up', 'Send files', 'Pick one or more files', () => pick({})),
       row('folder-open', 'Send a folder', 'Keeps the folder structure', () => pick({ folder: true })),
       row('type', 'Send text', 'A note, link or snippet', () => { d.close(); openTextDialog(peerId); }),
+      live && row('clipboard-paste', 'Send clipboard', 'Send whatever you last copied', async () => {
+        d.close();
+        let t = ''; try { t = (await navigator.clipboard.readText()).trim(); } catch { /* blocked */ }
+        if (!t) { toast('Nothing to send. Copy some text first, or allow clipboard access.', { ico: 'clipboard', ms: 4500 }); return; }
+        await xfer.sendText(peerId, t); toast('Clipboard sent', { ico: 'send' });
+      }),
       row('message-square', 'Open chat', 'Message this device', () => { d.close(); location.hash = `#/chat/${peerId}`; }),
       live && row('phone', 'Voice call', 'Talk directly, nothing is recorded', () => { d.close(); import('./call.js').then(m => m.startCall(peerId, false)); }),
       live && row('video', 'Video call', 'Camera, microphone and screen sharing', () => { d.close(); import('./call.js').then(m => m.startCall(peerId, true)); }),
@@ -211,13 +217,13 @@ export async function sendFiles(peerId, files) {
   } catch (e) { toast(e.message, { ico: 'circle-alert' }); }
 }
 
-export function pickPeer(files) {
+export function pickPeer(files, label) {
   return new Promise(resolve => {
     const peers = connectedPeers();
     if (!peers.length) { toast('Connect a device first', { ico: 'unplug' }); return resolve(null); }
     if (peers.length === 1) return resolve(peers[0].id);
     const d = dialog({
-      title: `Send ${files.length} ${files.length === 1 ? 'file' : 'files'} to…`,
+      title: label || `Send ${files.length} ${files.length === 1 ? 'file' : 'files'} to…`,
       body: h('div.dev-list', null, ...peers.map(p => h('button.dev-row', { onclick: () => { resolve(p.id); chosen = true; d.close(); }, html: `${mark(p.id, p.kind, 40)}<span class="grow-t"><b>${esc(p.name)}</b><small>${esc(p.os || '')}</small></span>` }))),
       onClose: () => { if (!chosen) resolve(null); },
     });

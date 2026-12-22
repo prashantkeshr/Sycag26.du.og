@@ -1,6 +1,6 @@
-import { hub, xfer, chat, settings, spaces, bus, apply, bootSpaces } from './app.js';
+import { hub, xfer, chat, clip, settings, spaces, bus, apply, bootSpaces } from './app.js';
 import { LinkStrip, refreshPalette } from './ui/fields.js';
-import { installSprite, icon, esc, h, toast } from './ui/dom.js';
+import { installSprite, icon, esc, h, toast, copyText } from './ui/dom.js';
 import { mark } from './ui/marks.js';
 import { initSend } from './ui/send.js';
 import { openPairDialog, showIncoming, showReceivedText, joinWithCode } from './ui/dialogs.js';
@@ -163,7 +163,23 @@ addEventListener('hashchange', route);
 
 import('./ui/call.js').then(m => m.initCalls());
 
-// Offline shell. Skipped on localhost so development edits are never masked by a cache.
-if ('serviceWorker' in navigator && !['localhost', '127.0.0.1'].includes(location.hostname)) {
+// Clipboard sync notices.
+clip.on('received', ({ peer, text, applied }) => {
+  const who = hub.peers.get(peer)?.name || 'another device';
+  if (applied) toast(`Clipboard updated from ${who}`, { ico: 'clipboard-check' });
+  else toast(`${who} copied some text`, { ico: 'clipboard', ms: 8000, action: { label: 'Copy', fn: () => copyText(text) } });
+});
+let warnedClip = false;
+clip.on('blocked', () => { if (!warnedClip) { warnedClip = true; toast('Allow clipboard access in your browser to keep your clipboard in sync.', { ico: 'clipboard', ms: 6000 }); } });
+
+// Opened from the system share sheet (see manifest share_target and sw.js).
+if (new URLSearchParams(location.search).has('share')) {
+  const u = new URL(location.href); u.searchParams.delete('share');
+  history.replaceState(null, '', u.pathname + u.search + u.hash);
+  import('./ui/share.js').then(m => m.handleShareLaunch());
+}
+
+// Offline shell and share target. Skipped on localhost unless ?sw is in the URL, so development edits are not masked by a cache.
+if ('serviceWorker' in navigator && (!['localhost', '127.0.0.1'].includes(location.hostname) || location.search.includes('sw'))) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

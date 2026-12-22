@@ -4,6 +4,7 @@ import { TransferManager } from './core/transfer.js';
 import { generateCode } from './core/crypto.js';
 import { ChatManager } from './core/chat.js';
 import { CallManager } from './core/calls.js';
+import { ClipboardSync } from './core/clipboard.js';
 import { refreshPalette } from './ui/fields.js';
 
 export const hub = new Hub();
@@ -27,7 +28,7 @@ hub.on('peer:update', p => known.touch(p));
 // ── Settings ──
 const DEFAULTS = {
   theme: 'midnight', accent: 'cyan', scale: 'default', motion: 'auto',
-  sounds: true, notify: false, autoAccept: 'ask', autoSave: false, zipMulti: false, relayOnly: false, turn: '',
+  sounds: true, notify: false, autoAccept: 'ask', autoSave: false, zipMulti: false, clipSync: false, relayOnly: false, turn: '',
 };
 
 class Settings extends Emitter {
@@ -36,6 +37,7 @@ class Settings extends Emitter {
   set(k, val) { this.v[k] = val; ls.set('settings', this.v); if (k === 'relayOnly') ls.set('relayOnly', val); this.emit('change', k, val); apply(); }
 }
 export const settings = new Settings();
+export const clip = new ClipboardSync(hub, () => settings.v.clipSync);
 
 export function apply() {
   const r = document.documentElement, s = settings.v;

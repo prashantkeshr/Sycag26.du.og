@@ -80,6 +80,14 @@ export function mount(root) {
       row('Save automatically', 'Download files as soon as they finish.', toggle('autoSave')),
       row('Bundle several files as a ZIP', 'When saving automatically, a transfer of two or more files becomes one ZIP.', toggle('zipMulti')),
     ),
+    section('Clipboard',
+      row('Sync clipboard between my devices', 'Text you copy on another device is sent here when you return to this tab, and the other way round. Both devices must turn this on. Clipboards often hold passwords, so leave it off on any device other people use.', toggle('clipSync', async input => {
+        if (input.checked) {
+          try { await navigator.clipboard.readText(); toast('Clipboard sync is on', { ico: 'clipboard-check' }); }
+          catch { toast('Allow clipboard access in your browser, or sync cannot read what you copy.', { ico: 'clipboard', ms: 6000 }); }
+        }
+      })),
+    ),
     section('Alerts',
       row('Sounds', 'A soft chime for incoming files and messages.', toggle('sounds', i => { if (i.checked) sounds.message(); })),
       row('Notifications', 'Show a system notification when the tab is in the background.', notify),

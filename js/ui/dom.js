@@ -32,9 +32,10 @@ export function h(tag, props, ...kids) {
   return el;
 }
 
-export function toast(message, { ico = 'circle-check', ms = 3200 } = {}) {
+export function toast(message, { ico = 'circle-check', ms = 3200, action } = {}) {
   const box = document.getElementById('toasts');
   const el = h('div.toast', { html: `${icon(ico, 's')}<span>${esc(message)}</span>` });
+  if (action) { const b = h('button.toast-act', { onclick: () => { action.fn(); dismissToast(el); } }, action.label); el.append(b); }
   box.append(el);
   while (box.children.length > 3) box.firstChild.remove();
   setTimeout(() => dismissToast(el), ms);

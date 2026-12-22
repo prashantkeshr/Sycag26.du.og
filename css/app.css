@@ -307,3 +307,7 @@ button.member:hover { background: var(--s2); }
 @keyframes ringpulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 45%, transparent); } 100% { box-shadow: 0 0 0 36px transparent; } }
 @media (max-width: 640px) { .call-pip { right: 12px; bottom: 110px; } .call-actions { gap: 12px; } }
 .xfer.paused .sub { color: var(--warn); }
+
+.toast-act { margin-left: 10px; padding: 4px 10px; border-radius: 8px; font-weight: 700; font-size: var(--fs-s); background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
+.waiting { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 18px 8px; }
+.waiting .ico { width: 32px; height: 32px; color: var(--accent); }
