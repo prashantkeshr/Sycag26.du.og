@@ -21,7 +21,7 @@ export function mount(root) {
   root.classList.add('chat');
   el.list = h('div.chat-list-items');
   el.head = h('header.thread-head');
-  el.msgs = h('div.messages');
+  el.msgs = h('div.messages', { role: 'log', 'aria-live': 'polite', 'aria-label': 'Conversation' });
   el.input = h('textarea.composer-input', { rows: '1', placeholder: 'Message', 'aria-label': 'Message' });
   el.send = h('button.btn.primary.icon', { type: 'submit', 'aria-label': 'Send message', html: icon('arrow-up') });
   el.attach = h('button.iconbtn', { type: 'button', 'aria-label': 'Send a file', html: icon('paperclip') });
@@ -105,9 +105,9 @@ export function mount(root) {
           ? `<span class="xf-st">Waiting for them to accept…</span>${cancel}`
           : `<span class="xf-st">${formatBytes(r.total)}</span><span class="xf-btns">${btn('decline', 'Decline', 'ghost')}${btn('accept', `${icon('download', 's')}Download`, 'recv')}</span>`;
       case 'active':
-        return `<div class="xf-bar"><i style="width:${pct}%"></i></div><div class="xf-row"><span class="xf-st">${pct}% · ${formatBytes(r.bytes)} of ${formatBytes(r.total)}${r.speed > 1 ? ' · ' + rateText(r.speed) : ''}${r.eta != null ? ' · ' + etaText(r.eta) : ''}</span>${cancel}</div>`;
+        return `<div class="xf-bar" role="progressbar" aria-label="Transfer progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div><div class="xf-row"><span class="xf-st">${pct}% · ${formatBytes(r.bytes)} of ${formatBytes(r.total)}${r.speed > 1 ? ' · ' + rateText(r.speed) : ''}${r.eta != null ? ' · ' + etaText(r.eta) : ''}</span>${cancel}</div>`;
       case 'paused':
-        return `<div class="xf-bar paused"><i style="width:${pct}%"></i></div><div class="xf-row"><span class="xf-st">Paused at ${pct}% · waiting for the connection</span>${cancel}</div>`;
+        return `<div class="xf-bar paused" role="progressbar" aria-label="Transfer paused" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div><div class="xf-row"><span class="xf-st">Paused at ${pct}% · waiting for the connection</span>${cancel}</div>`;
       case 'done': {
         if (r.dir === 'out') return `<span class="xf-st ok">${icon('check', 's')}Sent · ${formatBytes(r.total)}</span>`;
         const have = (r.files || []).filter(f => f.result?.file);
@@ -136,12 +136,12 @@ export function mount(root) {
       if (r.status === 'active' || r.status === 'paused') {       // only the bar and numbers move while it runs
         const foot = node.querySelector('.xf-foot'), tmp = h('div', { html: footHtml(r) });
         const bar = foot?.querySelector('.xf-bar i'), nbar = tmp.querySelector('.xf-bar i');
-        if (bar && nbar) { bar.style.width = nbar.style.width; foot.querySelector('.xf-st').textContent = tmp.querySelector('.xf-st').textContent; return; }
+        if (bar && nbar) { bar.style.width = nbar.style.width; bar.parentNode.setAttribute('aria-valuenow', tmp.querySelector('.xf-bar').getAttribute('aria-valuenow')); foot.querySelector('.xf-st').textContent = tmp.querySelector('.xf-st').textContent; return; }
       } else return;
     }
     node.dataset.sig = sig;
     const at = r.createdAt || r.at;
-    node.innerHTML = `<div class="bubble media">${mediaHtml(r)}<div class="xf-foot">${footHtml(r)}</div></div><span class="stamp">${clock(at)}</span>`;
+    node.innerHTML = `<div class="bubble media">${mediaHtml(r)}<div class="xf-foot" aria-live="off">${footHtml(r)}</div></div><span class="stamp">${clock(at)}</span>`;
   }
 
   function upsertX(r) {

@@ -59,7 +59,16 @@ export function dialog({ title, body, footer, wide = false, onClose } = {}) {
     removeEventListener('keydown', onKey);
     prevFocus?.focus?.(); onClose?.();
   };
-  const onKey = e => { if (e.key === 'Escape') close(); };
+  const onKey = e => {
+    if (e.key === 'Escape') { if (box === [...layer.querySelectorAll('.dialog')].pop()) close(); return; }
+    if (e.key !== 'Tab' || box !== [...layer.querySelectorAll('.dialog')].pop()) return;
+    const f = [...box.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),textarea,select,summary,[tabindex]:not([tabindex="-1"])')].filter(n => n.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (!box.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
   const head = h('header', null, h('h3', null, title || ''),
     h('button.iconbtn', { 'aria-label': 'Close', onclick: close, html: icon('x') }));
   const content = h('div.body');

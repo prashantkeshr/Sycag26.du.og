@@ -8,7 +8,8 @@ Dhurta Sync (https://sync.dhurta.com) is a static web app. Two devices join the 
 
 - Send any number of files or folders, any size. Files are streamed in verified blocks (SHA-256 per block) over several parallel data channels and written to disk as they arrive, so memory use stays flat.
 - The receiver sees an accept or decline prompt before anything is saved. Optional trusted-device auto-accept.
-- Chat between connected devices, stored only on each device.
+- Chat between connected devices, stored only on each device. Transfers, images, video, audio, text and call logs appear in the conversation, and the dashboard lists recent chats with unread counts.
+- Offline pairing: two devices on the same network can connect by scanning two QR codes (or pasting text), with no internet and no signalling.
 - Send text and links, paste to send, drag and drop, installable as an app (PWA), works offline as a shell.
 - Shows whether a link is on the same network, direct, or relayed, plus a 6-digit verification code both devices can compare.
 - Themes (Midnight, Black, Graphite, Daylight, System), six accent colours, text size, reduced motion, sounds, notifications.
