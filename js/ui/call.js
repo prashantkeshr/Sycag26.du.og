@@ -3,6 +3,7 @@ import { h, icon, toast, esc } from './dom.js';
 import { mark } from './marks.js';
 import { sounds } from './sound.js';
 import { settings } from '../app.js';
+import { notify, closeNotification, askForNotifications } from './notify.js';
 
 const nameOf = id => (hub.peers.get(id) || known.map[id])?.name || 'Device';
 const kindOf = id => (hub.peers.get(id) || known.map[id])?.kind;
@@ -16,6 +17,7 @@ const REASONS = {
 export function startCall(peer, video) {
   if (calls.active) { toast('You are already on a call', { ico: 'phone' }); return; }
   if (hub.linkTo(peer)?.state !== 'connected') { toast('This device is not connected right now. Wait until it shows Connected, then try again.', { ico: 'circle-alert', ms: 5000 }); return; }
+  askForNotifications();             // from a tap, so the browser will ask once; lets calls ring in the notification bar
   calls.start(peer, video);          // permission and device problems are reported by the call manager itself
 }
 
@@ -29,7 +31,7 @@ export function initCalls() {
   // The single element that plays the other person's voice. Keeping it outside the redrawn call screen means the sound never cuts out,
   // and it lets us send it to a chosen speaker, headset or Bluetooth device.
   const audioEl = h('audio', { autoplay: true }); audioEl.style.display = 'none'; document.body.append(audioEl);
-  let refit = null, spot = '', hadScreen = false, fitMode = 'fit', menuOpen = false, devices = { inputs: [], outputs: [] };
+  let mini = false, refit = null, spot = '', hadScreen = false, fitMode = 'fit', menuOpen = false, devices = { inputs: [], outputs: [] };
 
   function bindAudio(c) {
     if (audioEl.srcObject !== (c.remote || null)) audioEl.srcObject = c.remote || null;
@@ -77,17 +79,44 @@ export function initCalls() {
       ins.length > 1 ? ins : null);
   }
 
+  // Picture-in-picture: the picture floats above other apps. The element is kept outside the redrawn call screen so it survives updates.
+  const pipEl = h('video', { playsinline: true, autoplay: true }); pipEl.muted = true;
+  pipEl.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0';
+  document.body.append(pipEl);
+  const canPip = !!document.pictureInPictureEnabled;
+  const popOut = async () => {
+    try { if (document.pictureInPictureElement) await document.exitPictureInPicture(); else { if (!pipEl.srcObject) return; await pipEl.play().catch(() => {}); await pipEl.requestPictureInPicture(); } }
+    catch { toast('Picture-in-picture is not available here.', { ico: 'info' }); }
+  };
+  try { navigator.mediaSession?.setActionHandler('enterpictureinpicture', () => { if (calls.active?.video) popOut(); }); } catch { /* not supported */ }
+
+  // System notifications for a call that needs attention while the app is in the background.
+  let noteKey = '';
+  const callNote = c => {
+    const key = c ? `${c.id}:${c.status}:${document.hidden}` : '';
+    if (key === noteKey) return;                          // redraws must not re-post (and re-alert) the same notification
+    noteKey = key;
+    if (!c) { closeNotification('call'); closeNotification('call-active'); return; }
+    const who = nameOf(c.peer), data = { hash: `#/chat/${c.peer}` };
+    if (c.status === 'ringing' && document.hidden) notify(`${who} is calling`, { body: c.video ? 'Incoming video call' : 'Incoming voice call', tag: 'call', sticky: true, vibrate: [400, 200, 400, 200, 400], data, actions: [{ action: 'answer', title: 'Answer' }, { action: 'decline', title: 'Decline' }] });
+    else closeNotification('call');
+    if (c.status === 'active' && document.hidden) notify('On a call', { body: `With ${who} · tap to return`, tag: 'call-active', sticky: true, silent: true, data, actions: [{ action: 'end', title: 'End call' }] });
+    else closeNotification('call-active');
+  };
+  document.addEventListener('visibilitychange', () => callNote(calls.active));
+
   function bindStream(videoEl, stream) { if (videoEl.srcObject !== stream) videoEl.srcObject = stream || null; }
 
   function render() {
     const c = calls.active;
-    if (!c) { root?.remove(); root = null; setTone(''); wasActive = false; menuOpen = false; clearTimeout(menuTimer); fitMode = 'fit'; spot = ''; hadScreen = false; audioEl.srcObject = null; clearInterval(tick); document.body.classList.remove('in-call'); return; }
+    if (!c) { root?.remove(); root = null; setTone(''); wasActive = false; menuOpen = false; clearTimeout(menuTimer); fitMode = 'fit'; spot = ''; hadScreen = false; mini = false; if (document.pictureInPictureElement) document.exitPictureInPicture?.().catch(() => {}); audioEl.srcObject = null; clearInterval(tick); document.body.classList.remove('in-call'); return; }
     document.body.classList.add('in-call');
     if (!root) { root = h('section.call', { role: 'dialog', 'aria-label': 'Call' }); layer.append(root); }
     const name = nameOf(c.peer);
     setTone(c.status === 'ringing' ? 'ring' : c.status === 'calling' ? 'back' : '');
     if (c.status === 'active' && !wasActive) { wasActive = true; sounds.connected(); }
-    root.className = 'call ' + c.status + (c.video ? ' video' : ' voice');
+    if (c.status === 'ringing') mini = false;
+    root.className = 'call ' + c.status + (c.video ? ' video' : ' voice') + (mini ? ' mini' : '');
 
     if (c.status === 'ringing') {
       root.innerHTML = '';
@@ -97,7 +126,7 @@ export function initCalls() {
         h('p.muted', null, c.video ? 'Incoming video call' : 'Incoming voice call'),
         h('div.call-actions', null,
           h('button.callbtn.end', { 'aria-label': 'Decline', onclick: () => calls.decline(), html: icon('phone-off') }),
-          h('button.callbtn.accept', { 'aria-label': 'Accept', onclick: () => calls.accept(), html: icon(c.video ? 'video' : 'phone') }),
+          h('button.callbtn.accept', { 'aria-label': 'Accept', onclick: () => { askForNotifications(); calls.accept(); }, html: icon(c.video ? 'video' : 'phone') }),
         )));
       return;
     }
@@ -119,7 +148,8 @@ export function initCalls() {
     const main = h('video.call-main' + (big?.mirror ? '.mirror' : ''), { autoplay: true, playsinline: true });
     const backdrop = h('video.call-backdrop', { autoplay: true, playsinline: true, 'aria-hidden': 'true' });
     main.muted = backdrop.muted = true;                    // sound comes from the one audio element, so it never restarts when the screen redraws
-    bindStream(main, big?.stream); bindStream(backdrop, big?.stream);
+    bindStream(main, big?.stream); bindStream(backdrop, big?.stream); bindStream(pipEl, big?.stream);
+    callNote(c);
     bindAudio(c);
     main.addEventListener('dblclick', toggleFullscreen);
 
@@ -132,6 +162,20 @@ export function initCalls() {
     };
     main.addEventListener('loadedmetadata', applyFit); main.addEventListener('resize', applyFit);
     refit = applyFit;
+
+    if (mini) {
+      const body = h('div.mini-body', { role: 'button', tabindex: '0', 'aria-label': 'Return to the call', onclick: () => { mini = false; render(); }, onkeydown: e => { if (e.key === 'Enter') { mini = false; render(); } } },
+        big ? main : h('div.call-avatar', { html: mark(c.peer, kindOf(c.peer), 56) }),
+        h('div.mini-info', null, h('b', null, name), h('span.call-time', null, c.status === 'active' ? fmt(Date.now() - c.startedAt) : c.status === 'calling' ? 'Calling…' : 'Connecting…')));
+      root.innerHTML = '';
+      root.append(body, h('div.mini-actions', null,
+        h('button.callbtn', { 'aria-label': c.muted ? 'Unmute' : 'Mute', title: c.muted ? 'Unmute' : 'Mute', 'aria-pressed': String(!!c.muted), onclick: () => calls.setMuted(!c.muted), html: icon(c.muted ? 'mic-off' : 'mic') }),
+        h('button.callbtn.end', { 'aria-label': 'End call', title: 'End call', onclick: () => calls.end(), html: icon('phone-off') })));
+      clearInterval(tick);
+      if (c.status === 'active') tick = setInterval(() => { const x = root?.querySelector('.call-time'); if (x && calls.active) x.textContent = fmt(Date.now() - calls.active.startedAt); }, 1000);
+      if (big) main.play?.().catch(() => {});
+      return;
+    }
 
     const thumbs = small.map(x => {
       const v = h('video', { autoplay: true, playsinline: true }); v.muted = true; v.srcObject = x.stream;
@@ -149,20 +193,21 @@ export function initCalls() {
         : c.status === 'active' && btn('video', c.video ? 'Turn camera on' : 'Switch to video call', false, () => calls.enableCamera()),
       c.status === 'active' && btn('volume-2', 'Sound and microphone', menuOpen, toggleMenu),
       canFit && btn(fitMode === 'fill' ? 'minimize-2' : 'maximize-2', fitMode === 'fill' ? 'Show the whole picture' : 'Fill the screen (crops the edges)', fitMode === 'fill', () => { fitMode = fitMode === 'fill' ? 'fit' : 'fill'; render(); }),
+      !voiceOnly && canPip && btn('external-link', document.pictureInPictureElement ? 'Close the floating picture' : 'Float the picture above other apps', !!document.pictureInPictureElement, popOut),
       !voiceOnly && root.requestFullscreen && btn('monitor', document.fullscreenElement ? 'Leave full screen' : 'Full screen', !!document.fullscreenElement, toggleFullscreen),
       c.status === 'active' && calls.canShareScreen && btn('monitor-up', c.screen ? 'Stop sharing' : 'Share screen', c.screen, () => calls.toggleScreen()),
       h('button.callbtn.end', { 'aria-label': 'End call', title: 'End call', onclick: () => calls.end(), html: icon('phone-off') }),
     );
     root.innerHTML = '';
-    root.append(
+    root.append(...[
       h('div.call-stage', null,
         voiceOnly ? h('div.call-avatar.big', { html: mark(c.peer, kindOf(c.peer), 132) }) : [backdrop, main],
         thumbs.length ? h('div.call-thumbs', null, ...thumbs) : null,
       ),
-      h('header.call-head', null, h('b', null, name), timer, big && tiles.length > 1 ? h('span.badge', null, big.label) : null, c.screen ? h('span.badge', null, 'Sharing your screen') : null),
+      h('header.call-head', null, h('button.iconbtn.call-min', { 'aria-label': 'Minimise the call', title: 'Minimise the call (keeps going while you use the app)', onclick: () => { mini = true; menuOpen = false; render(); }, html: icon('chevron-down') }), h('b', null, name), timer, big && tiles.length > 1 ? h('span.badge', null, big.label) : null, c.screen ? h('span.badge', null, 'Sharing your screen') : null),
       menuOpen ? audioMenu() : null,
       controls,
-    );
+    ].filter(Boolean));
     applyFit();
     if (big) main.play?.().catch(() => {});
     clearInterval(tick);
@@ -176,10 +221,9 @@ export function initCalls() {
     const msg = REASONS[reason];
     if (msg) toast(`${msg}${reason === 'missed' || reason === 'ended-by-peer' ? ` · ${nameOf(c.peer)}` : ''}`, { ico: reason === 'missed' ? 'phone-off' : 'info' });
     if (reason === 'ended-by-peer' && c.startedAt) toast(`Call lasted ${fmt(Date.now() - c.startedAt)}`, { ico: 'phone' });
-    if (settings.get('notify') && reason === 'missed' && document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification('Missed call', { body: nameOf(c.peer) });
+    callNote(null);
+    if (reason === 'missed' && document.hidden) notify('Missed call', { body: `${nameOf(c.peer)} called you`, tag: 'missed', data: { hash: `#/chat/${c.peer}` }, vibrate: [200, 100, 200] });
   });
-  calls.on('incoming', c => {
-    if (settings.get('notify') && document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification(`${nameOf(c.peer)} is calling`, { body: c.video ? 'Video call' : 'Voice call', tag: 'call' });
-  });
+  calls.on('incoming', () => callNote(calls.active));
   calls.on('error', msg => toast(msg, { ico: 'circle-alert', ms: 5000 }));
 }

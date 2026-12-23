@@ -8,6 +8,7 @@ import { fileLabel } from './ui/convo.js';
 import { activityMap } from './ui/uistate.js';
 import { saveReceived, saveZip, zippable } from './ui/save.js';
 import { sounds } from './ui/sound.js';
+import { notify } from './ui/notify.js';
 import { formatCode, codeFromLocation } from './core/crypto.js';
 import { trust } from './core/trust.js';
 import { store } from './store.js';
@@ -97,14 +98,20 @@ function paintStrip() {
   strip.set(hub.peerList.map(p => ({ id: p.id, state: hub.linkTo(p.id)?.state || 'connecting' })), activityMap());
 }
 
-function attention(title, body) {
-  if (document.hidden && settings.get('notify') && 'Notification' in window && Notification.permission === 'granted') {
-    const n = new Notification(title, { body, icon: 'assets/logo.png', tag: 'dhurta' });
-    n.onclick = () => { focus(); n.close(); };
-  }
-  if (document.hidden) document.title = `• ${title}`;
+function attention(title, body, hash) {
+  if (document.hidden) { notify(title, { body, tag: 'dhurta', data: { hash: hash || '' }, vibrate: [120, 60, 120] }); document.title = `• ${title}`; }
 }
 addEventListener('focus', () => { document.title = 'Dhurta Sync'; });
+// What the user chose on a system notification (see sw.js notificationclick).
+navigator.serviceWorker?.addEventListener('message', async e => {
+  if (e.data?.t !== 'notification') return;
+  const { action, data } = e.data;
+  const { calls } = await import('./app.js');
+  if (action === 'answer') calls.accept();
+  else if (action === 'decline') calls.decline();
+  else if (action === 'end') calls.end('hangup');
+  else if (data?.hash) location.hash = data.hash;
+});
 bus.on('attention', t => attention(t));
 
 const viewingChat = id => chat.viewing(id);
@@ -130,7 +137,7 @@ xfer.on('incoming', rec => {
 chat.on('message', m => {
   if (m.dir !== 'in' || m.kind === 'call' || viewingChat(m.peer)) return;
   sounds.message();
-  attention(`Message from ${nameOfPeer(m.peer)}`, m.text.slice(0, 80));
+  attention(`Message from ${nameOfPeer(m.peer)}`, m.text.slice(0, 80), `#/chat/${m.peer}`);
   toast(`${nameOfPeer(m.peer)}: ${m.text.slice(0, 70)}`, { ico: 'message-square', ms: 6000, action: { label: 'Open', fn: () => openChat(m.peer) } });
 });
 // A device we trust now presents a different identity: someone else may be using its name.

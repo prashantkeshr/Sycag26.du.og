@@ -453,3 +453,15 @@ button.member:hover { background: var(--s2); }
 .call-thumb.mirror video { transform: scaleX(-1); }
 .call-thumb span { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; padding: 2px 7px; border-radius: 8px; background: #000a; color: #fff; }
 @media (max-width: 640px) { .call-thumbs { right: 12px; bottom: 104px; } }
+.call-min { margin-right: 2px; }
+/* The call shrunk to a floating card so the rest of the app stays usable. */
+.call.mini { inset: auto 14px 92px auto; width: 184px; height: auto; max-height: 44vh; display: flex; flex-direction: column; padding: 0; border-radius: 18px; overflow: hidden; border: 1px solid var(--line-2); background: var(--s2); box-shadow: 0 16px 50px rgba(0,0,0,.55); animation: none; z-index: 70; }
+.call.mini .mini-body { cursor: pointer; display: grid; }
+.call.mini .call-main { display: block; width: 100%; height: auto; max-height: 26vh; object-fit: cover; background: #000; position: static; }
+.call.mini .call-avatar { padding: 18px 0 4px; }
+.call.mini .mini-info { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 4px; min-width: 0; }
+.call.mini .mini-info b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-s); }
+.call.mini .mini-actions { display: flex; justify-content: center; gap: 12px; padding: 4px 10px 10px; }
+.call.mini .callbtn { width: 40px; height: 40px; }
+.call.mini .callbtn .ico { width: 18px; height: 18px; }
+@media (min-width: 900px) { .call.mini { bottom: 20px; right: 20px; } }

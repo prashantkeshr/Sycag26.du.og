@@ -1,7 +1,7 @@
 /* Dhurta Sync service worker.
    Pages and scripts are fetched network-first so a new release is picked up immediately;
    the cache is only the offline fallback. Signalling and WebRTC traffic never pass through here. */
-const CACHE = 'dhurta-v31';
+const CACHE = 'dhurta-v32';
 const SHELL = [
   './',
   './index.html',
@@ -53,6 +53,7 @@ const SHELL = [
   './js/ui/share.js',
   './js/ui/qrpair.js',
   './js/ui/sound.js',
+  './js/ui/notify.js',
   './js/ui/uistate.js',
   './vendor/mqtt.min.js',
   './vendor/qrcode.js'
@@ -97,4 +98,16 @@ self.addEventListener('fetch', e => {
       return res;
     }).catch(() => caches.match(req).then(r => r || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
   );
+});
+
+// A tap on a notification (or one of its buttons) brings the app forward and tells it what was chosen.
+self.addEventListener('notificationclick', e => {
+  const n = e.notification, action = e.action || 'open', data = n.data || {};
+  n.close();
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const open = all.find(c => c.url.startsWith(self.registration.scope)) || all[0];
+    if (open) { await open.focus?.(); open.postMessage({ t: 'notification', action, data }); return; }
+    await self.clients.openWindow(new URL('./' + (data.hash || ''), self.registration.scope).href);
+  })());
 });
