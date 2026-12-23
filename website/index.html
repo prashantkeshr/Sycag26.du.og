@@ -54,68 +54,163 @@
       <li><svg class="i"><use href="#i-wifi-off"/></svg>Pairs with no internet</li>
     </ul>
   </div>
+  <div class="wrap">
+  <div class="lab" id="lab" data-scene="pair" aria-label="An interactive demonstration of Dhurta Sync on a laptop and a phone">
+    <div class="lab-view">
+     <div class="lab-tilt">
+      <div class="lab-stage" aria-hidden="true">
 
-  <figure class="stage wrap" aria-label="Two devices connected by a direct line. A short sealed handshake passes through a public relay, then the files travel directly between the devices.">
-    <svg class="stage-svg wide" viewBox="0 0 1200 440" role="img" aria-hidden="true">
-      <defs>
-        <linearGradient id="beam" gradientUnits="userSpaceOnUse" x1="248" x2="952" y1="0" y2="0"><stop offset="0" stop-color="#3bd4f2" stop-opacity="0"/><stop offset=".15" stop-color="#3bd4f2"/><stop offset=".85" stop-color="#3bd4f2"/><stop offset="1" stop-color="#3bd4f2" stop-opacity="0"/></linearGradient>
-        <radialGradient id="halo"><stop offset="0" stop-color="#3bd4f2" stop-opacity=".35"/><stop offset="1" stop-color="#3bd4f2" stop-opacity="0"/></radialGradient>
-        <filter id="soft" filterUnits="userSpaceOnUse" x="200" y="230" width="800" height="100"><feGaussianBlur stdDeviation="6"/></filter>
-      </defs>
-      <!-- the sealed handshake, only at the start -->
-      <g class="handshake">
-        <path d="M200 232 C 260 60, 440 56, 600 56" class="arc"/>
-        <path d="M1000 232 C 940 60, 760 56, 600 56" class="arc"/>
-        <circle cx="600" cy="56" r="26" class="broker"/>
-        <use href="#i-server" x="588" y="44" width="24" height="24" class="broker-ico"/>
-        <text x="600" y="108" text-anchor="middle" class="cap">Sealed handshake, then it steps aside</text>
-      </g>
-      <!-- the direct line -->
-      <ellipse cx="600" cy="280" rx="420" ry="40" fill="url(#halo)" opacity=".6"/>
-      <line x1="248" y1="280" x2="952" y2="280" stroke="url(#beam)" stroke-width="10" filter="url(#soft)" opacity=".55"/>
-      <line x1="248" y1="280" x2="952" y2="280" stroke="url(#beam)" stroke-width="2.5"/>
-      <g class="packets">
-        <circle r="5" class="pk"><animateMotion dur="2.6s" repeatCount="indefinite" path="M248 280 L952 280"/></circle>
-        <circle r="5" class="pk"><animateMotion dur="2.6s" begin="-.9s" repeatCount="indefinite" path="M248 280 L952 280"/></circle>
-        <circle r="5" class="pk"><animateMotion dur="2.6s" begin="-1.7s" repeatCount="indefinite" path="M248 280 L952 280"/></circle>
-        <circle r="4" class="pk back"><animateMotion dur="3.4s" begin="-.4s" repeatCount="indefinite" path="M952 292 L248 292"/></circle>
-      </g>
-      <!-- devices -->
-      <g class="dev" transform="translate(152 232)">
-        <rect width="96" height="96" rx="26"/><use href="#i-laptop" x="26" y="26" width="44" height="44"/>
-        <text x="48" y="132" text-anchor="middle" class="nm">Laptop</text>
-      </g>
-      <g class="dev" transform="translate(952 232)">
-        <rect width="96" height="96" rx="26"/><use href="#i-smartphone" x="26" y="26" width="44" height="44"/>
-        <text x="48" y="132" text-anchor="middle" class="nm">Phone</text>
-      </g>
-      <!-- chips on the line -->
-      <g class="chip" transform="translate(430 322)"><rect width="150" height="34" rx="17"/><text x="75" y="22" text-anchor="middle">Direct · same Wi-Fi</text></g>
-      <g class="chip" transform="translate(600 322)"><rect width="170" height="34" rx="17"/><text x="85" y="22" text-anchor="middle">End-to-end encrypted</text></g>
-      <g class="chip mute" transform="translate(502 372)"><rect width="196" height="34" rx="17"/><text x="98" y="22" text-anchor="middle">Every block checked (SHA-256)</text></g>
-    </svg>
+        <!-- floating callouts, one per scene -->
+        <div class="callout c-pair"><svg class="i"><use href="#i-qr-code"/></svg>A code or a QR. No account.</div>
+        <div class="callout c-send"><svg class="i"><use href="#i-lock"/></svg>Direct, encrypted, every block verified</div>
+        <div class="callout c-chat"><svg class="i"><use href="#i-clock"/></svg>Sends the moment they are back</div>
+        <div class="callout c-call"><svg class="i"><use href="#i-layers"/></svg>Pops out above your other apps</div>
 
-    <svg class="stage-svg tall" viewBox="0 0 360 560" role="img" aria-hidden="true">
-      <defs>
-        <linearGradient id="beamv" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="150" y2="410"><stop offset="0" stop-color="#3bd4f2" stop-opacity="0"/><stop offset=".15" stop-color="#3bd4f2"/><stop offset=".85" stop-color="#3bd4f2"/><stop offset="1" stop-color="#3bd4f2" stop-opacity="0"/></linearGradient>
-      </defs>
-      <g class="handshake">
-        <path d="M120 120 C 40 150, 40 190, 120 230" class="arc"/>
-        <circle cx="62" cy="180" r="18" class="broker"/>
-        <use href="#i-server" x="52" y="170" width="20" height="20" class="broker-ico"/>
-        <text x="86" y="184" class="cap">Sealed handshake</text>
-      </g>
-      <line x1="236" y1="150" x2="236" y2="410" stroke="url(#beamv)" stroke-width="2.5"/>
-      <g class="packets">
-        <circle r="4.5" class="pk"><animateMotion dur="2.4s" repeatCount="indefinite" path="M236 150 L236 410"/></circle>
-        <circle r="4.5" class="pk"><animateMotion dur="2.4s" begin="-1.2s" repeatCount="indefinite" path="M236 150 L236 410"/></circle>
-      </g>
-      <g class="dev" transform="translate(188 60)"><rect width="96" height="96" rx="26"/><use href="#i-laptop" x="26" y="26" width="44" height="44"/><text x="-12" y="52" text-anchor="end" class="nm">Laptop</text></g>
-      <g class="dev" transform="translate(188 404)"><rect width="96" height="96" rx="26"/><use href="#i-smartphone" x="26" y="26" width="44" height="44"/><text x="-12" y="52" text-anchor="end" class="nm">Phone</text></g>
-      <g class="chip" transform="translate(30 290)"><rect width="176" height="32" rx="16"/><text x="88" y="21" text-anchor="middle">End-to-end encrypted</text></g>
-      <g class="chip mute" transform="translate(30 330)"><rect width="176" height="32" rx="16"/><text x="88" y="21" text-anchor="middle">Direct connection</text></g>
-    </svg>
-  </figure>
+        <!-- ───────── Laptop ───────── -->
+        <div class="mac">
+          <div class="mac-lid"><i class="mac-cam"></i>
+            <div class="mac-screen">
+              <div class="m-top">
+                <span class="m-brand"><img src="assets/favicon.svg" alt="" width="20" height="20">Dhurta Sync</span>
+                <span class="m-room"><i></i>NNC9-FGVT</span>
+                <span class="m-nav"><b class="on">Send</b><b>Chat</b><b>Devices</b><b>History</b></span>
+              </div>
+
+              <!-- pair -->
+              <div class="scr scr-pair">
+                <div class="m-grid"></div>
+                <div class="m-node me"><span><svg class="i"><use href="#i-laptop"/></svg></span><b>You</b><small>MacBook</small></div>
+                <div class="m-node peer pair-peer"><span><svg class="i"><use href="#i-smartphone"/></svg></span><b>Poco phone</b><small>Android</small></div>
+                <svg class="m-link pair-link" viewBox="0 0 744 200"><path d="M410 88 L528 88"/></svg>
+                <div class="m-card pair-before">
+                  <b>Connect a device</b><small>Open Dhurta Sync on the other device, then scan or type the code.</small>
+                  <div class="m-code">NNC9-FGVT</div>
+                  <div class="m-btns"><span><svg class="i"><use href="#i-qr-code"/></svg>Show QR</span><span><svg class="i"><use href="#i-wifi-off"/></svg>No internet</span></div>
+                </div>
+                <div class="m-card pair-after">
+                  <span class="ok-ring"><svg class="i"><use href="#i-check"/></svg></span>
+                  <b>Poco phone is connected</b><small>Same network · Remembered for next time</small>
+                  <div class="m-btns"><span class="hl"><svg class="i"><use href="#i-shield-check"/></svg>Trust this device</span></div>
+                </div>
+              </div>
+
+              <!-- send -->
+              <div class="scr scr-send">
+                <div class="m-grid"></div>
+                <div class="m-node me left"><span><svg class="i"><use href="#i-laptop"/></svg></span><b>You</b></div>
+                <div class="m-node peer right on"><span><svg class="i"><use href="#i-smartphone"/></svg></span><b>Poco phone</b><small class="route"><svg class="i"><use href="#i-wifi"/></svg>Same network</small></div>
+                <svg class="m-link send-link" viewBox="0 0 744 200"><path d="M246 88 L498 88"/><circle class="dot" r="4" cx="246" cy="88"/><circle class="dot d2" r="4" cx="246" cy="88"/><circle class="dot d3" r="4" cx="246" cy="88"/></svg>
+                <div class="m-file"><svg class="i"><use href="#i-archive"/></svg><span><b>Brand-kit.zip</b><small>1.8 GB</small></span></div>
+                <div class="m-drop">Drop to send</div>
+                <div class="m-panel">
+                  <div class="m-x">
+                    <span class="xi"><svg class="i"><use href="#i-archive"/></svg></span>
+                    <span class="xt"><b>Brand-kit.zip</b>
+                      <small><em class="a">Sending to Poco phone · 46 MB/s · Direct</em><em class="b">Sent · 1.8 GB</em></small>
+                      <span class="bar"><i></i></span></span>
+                    <span class="xs"><svg class="i a"><use href="#i-pause"/></svg><svg class="i b"><use href="#i-check"/></svg></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- chat -->
+              <div class="scr scr-chat">
+                <div class="c-head"><span class="av">P</span><span><b>Poco phone</b><small>Connected</small></span><span class="c-ico"><svg class="i"><use href="#i-phone"/></svg><svg class="i"><use href="#i-video"/></svg></span></div>
+                <div class="c-body">
+                  <div class="cb in t1">Landed. Can you send the deck?</div>
+                  <div class="cb out t2">Sending it now<span class="tk"><svg class="i"><use href="#i-check-check"/></svg></span></div>
+                  <div class="cb out file t3"><svg class="i"><use href="#i-file-up"/></svg><span><b>Q3-deck.pdf</b><small>4.2 MB · Sent</small></span></div>
+                  <div class="cb in t4"><div class="q"><b>You</b>Sending it now</div>Got it, thanks<span class="tk"><svg class="i"><use href="#i-check"/></svg></span></div>
+                  <div class="cb out t5">Review at 4?<span class="tk"><svg class="i"><use href="#i-check-check"/></svg></span></div>
+                </div>
+                <div class="c-input"><svg class="i"><use href="#i-file-up"/></svg><span>Message</span><span class="sendb"><svg class="i"><use href="#i-send"/></svg></span></div>
+              </div>
+
+              <!-- call -->
+              <div class="scr scr-call">
+                <div class="k-main">
+                  <div class="k-av"><span>P</span><i></i></div>
+                  <b>Poco phone</b>
+                  <small class="k-state"><em class="a">Calling…</em><em class="b"><span class="tm">00:00</span><span class="cq"><i></i><i></i><i></i></span></em></small>
+                  <div class="k-self"><svg class="i"><use href="#i-laptop"/></svg>You</div>
+                </div>
+                <div class="k-bar">
+                  <span><svg class="i"><use href="#i-mic"/></svg></span><span><svg class="i"><use href="#i-video"/></svg></span><span><svg class="i"><use href="#i-monitor-up"/></svg></span><span class="pop"><svg class="i"><use href="#i-layers"/></svg></span><span class="end"><svg class="i"><use href="#i-phone-off"/></svg></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mac-base"><i></i></div>
+        </div>
+
+        <!-- ───────── Phone ───────── -->
+        <div class="phone">
+          <div class="ph-btn b1"></div><div class="ph-btn b2"></div>
+          <div class="ph-screen">
+            <div class="ph-status"><span>9:41</span><i class="ph-isl"></i><span class="ph-bat"><svg class="i"><use href="#i-wifi"/></svg><u></u></span></div>
+
+            <div class="pscr p-pair">
+              <div class="p-brand"><img src="assets/favicon.svg" alt="" width="22" height="22">Dhurta Sync</div>
+              <div class="p-join before">
+                <b>Join a device</b><small>Type the code shown on the other screen.</small>
+                <div class="p-input"><span class="typed">NNC9-FGVT</span><i class="caret"></i></div>
+                <div class="p-btn">Join</div>
+              </div>
+              <div class="p-conn mid"><div class="spark"></div><b>Connecting…</b><small>Opening a direct line</small></div>
+              <div class="p-conn done"><span class="ok-ring"><svg class="i"><use href="#i-check"/></svg></span><b>Connected to MacBook</b><small>Same network · remembered</small></div>
+            </div>
+
+            <div class="pscr p-send">
+              <div class="p-brand"><img src="assets/favicon.svg" alt="" width="22" height="22">Dhurta Sync</div>
+              <div class="p-dev"><span><svg class="i"><use href="#i-laptop"/></svg></span><span><b>MacBook</b><small>Connected · Same network</small></span></div>
+              <div class="p-in">
+                <div class="p-in-h"><span class="xi"><svg class="i"><use href="#i-archive"/></svg></span><span><b>Brand-kit.zip</b><small>1.8 GB from MacBook</small></span></div>
+                <div class="p-in-a"><span class="decl">Decline</span><span class="acc">Download</span></div>
+                <div class="p-in-p"><span class="bar"><i></i></span><small><em class="a">Receiving · 46 MB/s</em><em class="b"><svg class="i"><use href="#i-check"/></svg>Saved to downloads</em></small></div>
+              </div>
+            </div>
+
+            <div class="pscr p-chat">
+              <div class="c-head"><span class="av">M</span><span><b>MacBook</b><small>Connected</small></span></div>
+              <div class="c-body">
+                <div class="cb out t1">Landed. Can you send the deck?<span class="tk"><svg class="i"><use href="#i-check-check"/></svg></span></div>
+                <div class="cb in t2">Sending it now</div>
+                <div class="cb in file t3"><svg class="i"><use href="#i-file-up"/></svg><span><b>Q3-deck.pdf</b><small>4.2 MB</small></span></div>
+                <div class="cb out t4"><div class="q"><b>MacBook</b>Sending it now</div>Got it, thanks<span class="tk"><svg class="i"><use href="#i-check-check"/></svg></span></div>
+                <div class="cb in t5">Review at 4?</div>
+              </div>
+              <div class="c-input"><span>Message</span><span class="sendb"><svg class="i"><use href="#i-send"/></svg></span></div>
+            </div>
+
+            <div class="pscr p-call">
+              <div class="p-ring">
+                <div class="k-av"><span>M</span><i></i></div>
+                <b>MacBook</b><small>Incoming video call</small>
+                <div class="p-acts"><span class="end"><svg class="i"><use href="#i-phone-off"/></svg></span><span class="acc"><svg class="i"><use href="#i-video"/></svg></span></div>
+              </div>
+              <div class="p-live">
+                <div class="k-av sm"><span>M</span><i></i></div>
+                <b>MacBook</b><small><span class="tm">00:00</span><span class="cq"><i></i><i></i><i></i></span></small>
+                <div class="p-mini"><span class="mv"></span><span class="mb"><svg class="i"><use href="#i-mic"/></svg><svg class="i end"><use href="#i-phone-off"/></svg></span></div>
+                <div class="k-bar sm"><span><svg class="i"><use href="#i-mic"/></svg></span><span><svg class="i"><use href="#i-video"/></svg></span><span class="end"><svg class="i"><use href="#i-phone-off"/></svg></span></div>
+              </div>
+            </div>
+            <div class="ph-home"></div>
+          </div>
+        </div>
+      </div>
+     </div>
+    </div>
+
+    <div class="lab-tabs" role="tablist" aria-label="Choose what to watch">
+      <button role="tab" class="tab on" data-scene="pair" aria-selected="true"><span class="tb"><i></i></span><svg class="i"><use href="#i-qr-code"/></svg><b>Pair</b><small>A code, a QR, or neither internet</small></button>
+      <button role="tab" class="tab" data-scene="send" aria-selected="false"><span class="tb"><i></i></span><svg class="i"><use href="#i-send"/></svg><b>Send</b><small>Any file, any size, straight across</small></button>
+      <button role="tab" class="tab" data-scene="chat" aria-selected="false"><span class="tb"><i></i></span><svg class="i"><use href="#i-message-square"/></svg><b>Chat</b><small>Replies, ticks, and a queue</small></button>
+      <button role="tab" class="tab" data-scene="call" aria-selected="false"><span class="tb"><i></i></span><svg class="i"><use href="#i-video"/></svg><b>Call</b><small>Voice and video on the same line</small></button>
+    </div>
+  </div>
+  </div>
+
 </section>
 
 <!-- ───────── How it works ───────── -->
@@ -274,6 +369,67 @@
       <h2>What leaves your devices, and what never does</h2>
       <p>Being direct is the privacy model. Here is the whole picture, including the small part that does touch the internet.</p>
     </div>
+<figure class="stage" aria-label="Two devices connected by a direct line. A short sealed handshake passes through a public relay, then the files travel directly between the devices.">
+    <svg class="stage-svg wide" viewBox="0 0 1200 440" role="img" aria-hidden="true">
+      <defs>
+        <linearGradient id="beam" gradientUnits="userSpaceOnUse" x1="248" x2="952" y1="0" y2="0"><stop offset="0" stop-color="#3bd4f2" stop-opacity="0"/><stop offset=".15" stop-color="#3bd4f2"/><stop offset=".85" stop-color="#3bd4f2"/><stop offset="1" stop-color="#3bd4f2" stop-opacity="0"/></linearGradient>
+        <radialGradient id="halo"><stop offset="0" stop-color="#3bd4f2" stop-opacity=".35"/><stop offset="1" stop-color="#3bd4f2" stop-opacity="0"/></radialGradient>
+        <filter id="soft" filterUnits="userSpaceOnUse" x="200" y="230" width="800" height="100"><feGaussianBlur stdDeviation="6"/></filter>
+      </defs>
+      <!-- the sealed handshake, only at the start -->
+      <g class="handshake">
+        <path d="M200 232 C 260 60, 440 56, 600 56" class="arc"/>
+        <path d="M1000 232 C 940 60, 760 56, 600 56" class="arc"/>
+        <circle cx="600" cy="56" r="26" class="broker"/>
+        <use href="#i-server" x="588" y="44" width="24" height="24" class="broker-ico"/>
+        <text x="600" y="108" text-anchor="middle" class="cap">Sealed handshake, then it steps aside</text>
+      </g>
+      <!-- the direct line -->
+      <ellipse cx="600" cy="280" rx="420" ry="40" fill="url(#halo)" opacity=".6"/>
+      <line x1="248" y1="280" x2="952" y2="280" stroke="url(#beam)" stroke-width="10" filter="url(#soft)" opacity=".55"/>
+      <line x1="248" y1="280" x2="952" y2="280" stroke="url(#beam)" stroke-width="2.5"/>
+      <g class="packets">
+        <circle r="5" class="pk"><animateMotion dur="2.6s" repeatCount="indefinite" path="M248 280 L952 280"/></circle>
+        <circle r="5" class="pk"><animateMotion dur="2.6s" begin="-.9s" repeatCount="indefinite" path="M248 280 L952 280"/></circle>
+        <circle r="5" class="pk"><animateMotion dur="2.6s" begin="-1.7s" repeatCount="indefinite" path="M248 280 L952 280"/></circle>
+        <circle r="4" class="pk back"><animateMotion dur="3.4s" begin="-.4s" repeatCount="indefinite" path="M952 292 L248 292"/></circle>
+      </g>
+      <!-- devices -->
+      <g class="dev" transform="translate(152 232)">
+        <rect width="96" height="96" rx="26"/><use href="#i-laptop" x="26" y="26" width="44" height="44"/>
+        <text x="48" y="132" text-anchor="middle" class="nm">Laptop</text>
+      </g>
+      <g class="dev" transform="translate(952 232)">
+        <rect width="96" height="96" rx="26"/><use href="#i-smartphone" x="26" y="26" width="44" height="44"/>
+        <text x="48" y="132" text-anchor="middle" class="nm">Phone</text>
+      </g>
+      <!-- chips on the line -->
+      <g class="chip" transform="translate(430 322)"><rect width="150" height="34" rx="17"/><text x="75" y="22" text-anchor="middle">Direct · same Wi-Fi</text></g>
+      <g class="chip" transform="translate(600 322)"><rect width="170" height="34" rx="17"/><text x="85" y="22" text-anchor="middle">End-to-end encrypted</text></g>
+      <g class="chip mute" transform="translate(502 372)"><rect width="196" height="34" rx="17"/><text x="98" y="22" text-anchor="middle">Every block checked (SHA-256)</text></g>
+    </svg>
+
+    <svg class="stage-svg tall" viewBox="0 0 360 560" role="img" aria-hidden="true">
+      <defs>
+        <linearGradient id="beamv" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="150" y2="410"><stop offset="0" stop-color="#3bd4f2" stop-opacity="0"/><stop offset=".15" stop-color="#3bd4f2"/><stop offset=".85" stop-color="#3bd4f2"/><stop offset="1" stop-color="#3bd4f2" stop-opacity="0"/></linearGradient>
+      </defs>
+      <g class="handshake">
+        <path d="M120 120 C 40 150, 40 190, 120 230" class="arc"/>
+        <circle cx="62" cy="180" r="18" class="broker"/>
+        <use href="#i-server" x="52" y="170" width="20" height="20" class="broker-ico"/>
+        <text x="86" y="184" class="cap">Sealed handshake</text>
+      </g>
+      <line x1="236" y1="150" x2="236" y2="410" stroke="url(#beamv)" stroke-width="2.5"/>
+      <g class="packets">
+        <circle r="4.5" class="pk"><animateMotion dur="2.4s" repeatCount="indefinite" path="M236 150 L236 410"/></circle>
+        <circle r="4.5" class="pk"><animateMotion dur="2.4s" begin="-1.2s" repeatCount="indefinite" path="M236 150 L236 410"/></circle>
+      </g>
+      <g class="dev" transform="translate(188 60)"><rect width="96" height="96" rx="26"/><use href="#i-laptop" x="26" y="26" width="44" height="44"/><text x="-12" y="52" text-anchor="end" class="nm">Laptop</text></g>
+      <g class="dev" transform="translate(188 404)"><rect width="96" height="96" rx="26"/><use href="#i-smartphone" x="26" y="26" width="44" height="44"/><text x="-12" y="52" text-anchor="end" class="nm">Phone</text></g>
+      <g class="chip" transform="translate(30 290)"><rect width="176" height="32" rx="16"/><text x="88" y="21" text-anchor="middle">End-to-end encrypted</text></g>
+      <g class="chip mute" transform="translate(30 330)"><rect width="176" height="32" rx="16"/><text x="88" y="21" text-anchor="middle">Direct connection</text></g>
+    </svg>
+  </figure>
     <div class="priv">
       <div class="priv-col never">
         <h3><svg class="i"><use href="#i-lock"/></svg>Never leaves your devices</h3>
