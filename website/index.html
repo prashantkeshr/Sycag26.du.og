@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dhurta Sync: send anything between your devices, with nothing in the middle</title>
+<meta name="description" content="Dhurta Sync sends files, folders, text and messages directly between your devices, with voice and video calls built in. No account, no upload, no size limit.">
+<meta name="theme-color" content="#05080f">
+<meta property="og:title" content="Dhurta Sync: send anything between your devices">
+<meta property="og:description" content="Direct, encrypted transfers and calls between your own devices. No account, no upload, no size limit.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sync.dhurta.com/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preload" href="fonts/sora.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><symbol id="i-laptop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z" /> <path d="M20.054 15.987H3.946" /></symbol><symbol id="i-smartphone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2" ry="2" /> <path d="M12 18h.01" /></symbol><symbol id="i-tablet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2" ry="2" /> <line x1="12" x2="12.01" y1="18" y2="18" /></symbol><symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z" /> <path d="M20.7 3.3 9.34 14.66" /></symbol><symbol id="i-folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-file-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M12 12v6" /> <path d="m15 15-3-3-3 3" /></symbol><symbol id="i-message-square" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" /></symbol><symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384" /></symbol><symbol id="i-phone-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.1 13.9a14 14 0 0 0 3.732 2.668 1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2 18 18 0 0 1-12.728-5.272" /> <path d="M22 2 2 22" /> <path d="M4.76 13.582A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 .244.473" /></symbol><symbol id="i-video" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" /> <rect x="2" y="6" width="14" height="12" rx="2" /></symbol><symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19v3" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <rect x="9" y="2" width="6" height="13" rx="3" /></symbol><symbol id="i-monitor-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 10 3-3 3 3" /> <path d="M12 13V7" /> <rect width="20" height="14" x="2" y="3" rx="2" /> <path d="M12 17v4" /> <path d="M8 21h8" /></symbol><symbol id="i-qr-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1" /> <rect width="5" height="5" x="16" y="3" rx="1" /> <rect width="5" height="5" x="3" y="16" rx="1" /> <path d="M21 16h-3a2 2 0 0 0-2 2v3" /> <path d="M21 21v.01" /> <path d="M12 7v3a2 2 0 0 1-2 2H7" /> <path d="M3 12h.01" /> <path d="M12 3h.01" /> <path d="M12 16v.01" /> <path d="M16 12h1" /> <path d="M21 12v.01" /> <path d="M12 21v-1" /></symbol><symbol id="i-wifi-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /> <path d="M8.5 16.429a5 5 0 0 1 7 0" /> <path d="M5 12.859a10 10 0 0 1 5.17-2.69" /> <path d="M19 12.859a10 10 0 0 0-2.007-1.523" /> <path d="M2 8.82a15 15 0 0 1 4.177-2.643" /> <path d="M22 8.82a15 15 0 0 0-11.288-3.764" /> <path d="m2 2 20 20" /></symbol><symbol id="i-shield-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="m9 12 2 2 4-4" /></symbol><symbol id="i-fingerprint" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4" /> <path d="M14 13.12c0 2.38 0 6.38-1 8.88" /> <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02" /> <path d="M2 12a10 10 0 0 1 18-6" /> <path d="M2 16h.01" /> <path d="M21.8 16c.2-2 .131-5.354 0-6" /> <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2" /> <path d="M8.65 22c.21-.66.45-1.32.57-2" /> <path d="M9 6.8a6 6 0 0 1 9 5.2v2" /></symbol><symbol id="i-clipboard-paste" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14h8" /> <path d="M16 4h2a2 2 0 0 1 2 2v2.37" /> <path d="m17 17 3-3-3-3" /> <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37" /> <rect x="8" y="2" width="8" height="4" rx="1" /></symbol><symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></symbol><symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /> <path d="M12 7v5l4 2" /></symbol><symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol><symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z" /></symbol><symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /> <path d="M2 12h20" /></symbol><symbol id="i-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2" ry="2" /> <rect width="20" height="8" x="2" y="14" rx="2" ry="2" /> <line x1="6" x2="6.01" y1="6" y2="6" /> <line x1="6" x2="6.01" y1="18" y2="18" /></symbol><symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-arrow-up-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10" /> <path d="M7 17 17 7" /></symbol><symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol><symbol id="i-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="3" width="5" height="18" rx="1" /> <rect x="5" y="3" width="5" height="18" rx="1" /></symbol><symbol id="i-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1" /> <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" /> <path d="M10 12h4" /></symbol><symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol><symbol id="i-bell-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742" /> <path d="m2 2 20 20" /> <path d="M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05" /></symbol><symbol id="i-reply" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7" /> <path d="M20 18v-2a4 4 0 0 0-4-4H4" /></symbol><symbol id="i-check-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 7 17l-5-5" /> <path d="m22 10-7.5 7.5L13 16" /></symbol><symbol id="i-key-round" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /> <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></symbol><symbol id="i-unplug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m19 5 3-3" /> <path d="m2 22 3-3" /> <path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z" /> <path d="M7.5 13.5 10 11" /> <path d="M10.5 16.5 13 14" /> <path d="m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z" /></symbol><symbol id="i-external-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6" /> <path d="M10 14 21 3" /> <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /> <path d="M2 8.82a15 15 0 0 1 20 0" /> <path d="M5 12.859a10 10 0 0 1 14 0" /> <path d="M8.5 16.429a5 5 0 0 1 7 0" /></symbol><symbol id="i-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49" /> <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" /> <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" /> <path d="m2 2 20 20" /></symbol><symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol><symbol id="i-music" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19" /> <circle cx="18" cy="16" r="3" /> <circle cx="6" cy="19" r="3" /></symbol><symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /> <circle cx="9" cy="9" r="2" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></symbol><symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /></symbol><symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <polyline points="12 6 12 12 16 14" /></symbol></svg>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav" id="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top" aria-label="Dhurta Sync home"><img src="assets/favicon.svg" alt="" width="28" height="28"><span>Dhurta Sync</span></a>
+    <nav class="links" aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="ghost-link" href="https://github.com/prashantkeshr/Dhurta-Sync" rel="noopener">GitHub</a>
+      <a class="btn btn-solid" href="https://sync.dhurta.com">Open the app<svg class="i"><use href="#i-arrow-up-right"/></svg></a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<!-- ───────── Hero ───────── -->
+<section class="hero" id="top">
+  <div class="wrap">
+    <h1><span>Send anything between your devices.</span> <span class="h1-b">Nothing sits in the middle.</span></h1>
+    <p class="lede">Files, folders, text, messages and calls go straight from one device to another, encrypted on the way. No account to make, nothing uploaded, no size limit.</p>
+    <div class="hero-cta">
+      <a class="btn btn-solid btn-lg" href="https://sync.dhurta.com">Open Dhurta Sync<svg class="i"><use href="#i-arrow-up-right"/></svg></a>
+      <a class="btn btn-line btn-lg" href="#how">See how it works</a>
+    </div>
+    <ul class="facts" aria-label="At a glance">
+      <li><svg class="i"><use href="#i-lock"/></svg>Encrypted device to device</li>
+      <li><svg class="i"><use href="#i-server"/></svg>No server holds your files</li>
+      <li><svg class="i"><use href="#i-globe"/></svg>Runs in any modern browser</li>
+      <li><svg class="i"><use href="#i-wifi-off"/></svg>Pairs with no internet</li>
+    </ul>
+  </div>
+  <div class="wrap">
+  <div class="lab" id="lab" data-scene="pair" aria-label="An interactive demonstration of Dhurta Sync on a laptop and a phone">
+    <div class="lab-view">
+     <div class="lab-tilt">
+      <div class="lab-stage" aria-hidden="true">
+
+        <!-- floating callouts, one per scene -->
+        <div class="callout c-pair"><svg class="i"><use href="#i-qr-code"/></svg>A code or a QR. No account.</div>
+        <div class="callout c-send"><svg class="i"><use href="#i-lock"/></svg>Direct, encrypted, every block verified</div>
+        <div class="callout c-chat"><svg class="i"><use href="#i-clock"/></svg>Sends the moment they are back</div>
+        <div class="callout c-call"><svg class="i"><use href="#i-layers"/></svg>Pops out above your other apps</div>
+
+        <!-- ───────── Laptop ───────── -->
+        <div class="mac">
+          <div class="mac-lid"><i class="mac-cam"></i>
+            <div class="mac-screen">
+              <div class="m-top">
+                <span class="m-brand"><img src="assets/favicon.svg" alt="" width="20" height="20">Dhurta Sync</span>
+                <span class="m-room"><i></i>NNC9-FGVT</span>
+                <span class="m-nav"><b class="on">Send</b><b>Chat</b><b>Devices</b><b>History</b></span>
+              </div>
+
+              <!-- pair -->
+              <div class="scr scr-pair">
+                <div class="m-grid"></div>
+                <div class="m-node me"><span><svg class="i"><use href="#i-laptop"/></svg></span><b>You</b><small>MacBook</small></div>
+                <div class="m-node peer pair-peer"><span><svg class="i"><use href="#i-smartphone"/></svg></span><b>Shiva phone</b><small>Android</small></div>
+                <svg class="m-link pair-link" viewBox="0 0 744 200"><path d="M410 88 L528 88"/></svg>
+                <div class="m-card pair-before">
+                  <b>Connect a device</b><small>Open Dhurta Sync on the other device, then scan or type the code.</small>
+                  <div class="m-code">NNC9-FGVT</div>
+                  <div class="m-btns"><span><svg class="i"><use href="#i-qr-code"/></svg>Show QR</span><span><svg class="i"><use href="#i-wifi-off"/></svg>No internet</span></div>
+                </div>
+                <div class="m-card pair-after">
+                  <span class="ok-ring"><svg class="i"><use href="#i-check"/></svg></span>
+                  <b>Shiva phone is connected</b><small>Same network · Remembered for next time</small>
+                  <div class="m-btns"><span class="hl"><svg class="i"><use href="#i-shield-check"/></svg>Trust this device</span></div>
+                </div>
+              </div>
+
+              <!-- send -->
+              <div class="scr scr-send">
+                <div class="m-grid"></div>
+                <div class="m-node me left"><span><svg class="i"><use href="#i-laptop"/></svg></span><b>You</b></div>
+                <div class="m-node peer right on"><span><svg class="i"><use href="#i-smartphone"/></svg></span><b>Shiva phone</b><small class="route"><svg class="i"><use href="#i-wifi"/></svg>Same network</small></div>
+                <svg class="m-link send-link" viewBox="0 0 744 200"><path d="M246 88 L498 88"/><circle class="dot" r="4" cx="246" cy="88"/><circle class="dot d2" r="4" cx="246" cy="88"/><circle class="dot d3" r="4" cx="246" cy="88"/></svg>
+                <div class="m-file"><svg class="i"><use href="#i-archive"/></svg><span><b>Brand-kit.zip</b><small>1.8 GB</small></span></div>
+                <div class="m-drop">Drop to send</div>
+                <div class="m-panel">
+                  <div class="m-x">
+                    <span class="xi"><svg class="i"><use href="#i-archive"/></svg></span>
+                    <span class="xt"><b>Brand-kit.zip</b>
+                      <small><em class="a">Sending to Shiva phone · 46 MB/s · Direct</em><em class="b">Sent · 1.8 GB</em></small>
+                      <span class="bar"><i></i></span></span>
+                    <span class="xs"><svg class="i a"><use href="#i-pause"/></svg><svg class="i b"><use href="#i-check"/></svg></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- chat -->
+              <div class="scr scr-chat">
+                <div class="c-head"><span class="av">S</span><span><b>Shiva phone</b><small>Connected</small></span><span class="c-ico"><svg class="i"><use href="#i-phone"/></svg><svg class="i"><use href="#i-video"/></svg></span></div>
+                <div class="c-body">
+                  <div class="cb in t1">Landed. Can you send the deck?</div>
+                  <div class="cb out t2">Sending it now<span class="tk"><svg class="i"><use href="#i-check-check"/></svg></span></div>
+                  <div class="cb out file t3"><svg class="i"><use href="#i-file-up"/></svg><span><b>Q3-deck.pdf</b><small>4.2 MB · Sent</small></span></div>
+                  <div class="cb in t4"><div class="q"><b>You</b>Sending it now</div>Got it, thanks<span class="tk"><svg class="i"><use href="#i-check"/></svg></span></div>
+                  <div class="cb out t5">Review at 4?<span class="tk"><svg class="i"><use href="#i-check-check"/></svg></span></div>
+                </div>
+                <div class="c-input"><svg class="i"><use href="#i-file-up"/></svg><span>Message</span><span class="sendb"><svg class="i"><use href="#i-send"/></svg></span></div>
+              </div>
+
+              <!-- call -->
+              <div class="scr scr-call">
+                <div class="k-main">
+                  <div class="k-av"><span>S</span><i></i></div>
+                  <b>Shiva phone</b>
+                  <small class="k-state"><em class="a">Calling…</em><em class="b"><span class="tm">00:00</span><span class="cq"><i></i><i></i><i></i></span></em></small>
+                  <div class="k-self"><svg class="i"><use href="#i-laptop"/></svg>You</div>
+                </div>
+                <div class="k-bar">
+                  <span><svg class="i"><use href="#i-mic"/></svg></span><span><svg class="i"><use href="#i-video"/></svg></span><span><svg class="i"><use href="#i-monitor-up"/></svg></span><span class="pop"><svg class="i"><use href="#i-layers"/></svg></span><span class="end"><svg class="i"><use href="#i-phone-off"/></svg></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mac-base"><i></i></div>
+        </div>
+
+        <!-- ───────── Phone ───────── -->
+        <div class="phone">
+          <div class="ph-btn b1"></div><div class="ph-btn b2"></div>
+          <div class="ph-screen">
+            <div class="ph-status"><span>9:41</span><i class="ph-isl"></i><span class="ph-bat"><svg class="i"><use href="#i-wifi"/></svg><u></u></span></div>
+
+            <div class="pscr p-pair">
+              <div class="p-brand"><img src="assets/favicon.svg" alt="" width="22" height="22">Dhurta Sync</div>
+              <div class="p-join before">
+                <b>Join a device</b><small>Type the code shown on the other screen.</small>
+                <div class="p-input"><span class="typed">NNC9-FGVT</span><i class="caret"></i></div>
+                <div class="p-btn">Join</div>
+              </div>
+              <div class="p-conn mid"><div class="spark"></div><b>Connecting…</b><small>Opening a direct line</small></div>
+              <div class="p-conn done"><span class="ok-ring"><svg class="i"><use href="#i-check"/></svg></span><b>Connected to MacBook</b><small>Same network · remembered</small></div>
+            </div>
+
+            <div class="pscr p-send">
+              <div class="p-brand"><img src="assets/favicon.svg" alt="" width="22" height="22">Dhurta Sync</div>
+              <div class="p-dev"><span><svg class="i"><use href="#i-laptop"/></svg></span><span><b>MacBook</b><small>Connected · Same network</small></span></div>
+              <div class="p-in">
+                <div class="p-in-h"><span class="xi"><svg class="i"><use href="#i-archive"/></svg></span><span><b>Brand-kit.zip</b><small>1.8 GB from MacBook</small></span></div>
+                <div class="p-in-a"><span class="decl">Decline</span><span class="acc">Download</span></div>
+                <div class="p-in-p"><span class="bar"><i></i></span><small><em class="a">Receiving · 46 MB/s</em><em class="b"><svg class="i"><use href="#i-check"/></svg>Saved to downloads</em></small></div>
+              </div>
+            </div>
+
+            <div class="pscr p-chat">
+              <div class="c-head"><span class="av">M</span><span><b>MacBook</b><small>Connected</small></span></div>
+              <div class="c-body">
+                <div class="cb out t1">Landed. Can you send the deck?<span class="tk"><svg class="i"><use href="#i-check-check"/></svg></span></div>
+                <div class="cb in t2">Sending it now</div>
+                <div class="cb in file t3"><svg class="i"><use href="#i-file-up"/></svg><span><b>Q3-deck.pdf</b><small>4.2 MB</small></span></div>
+                <div class="cb out t4"><div class="q"><b>MacBook</b>Sending it now</div>Got it, thanks<span class="tk"><svg class="i"><use href="#i-check-check"/></svg></span></div>
+                <div class="cb in t5">Review at 4?</div>
+              </div>
+              <div class="c-input"><span>Message</span><span class="sendb"><svg class="i"><use href="#i-send"/></svg></span></div>
+            </div>
+
+            <div class="pscr p-call">
+              <div class="p-ring">
+                <div class="k-av"><span>M</span><i></i></div>
+                <b>MacBook</b><small>Incoming video call</small>
+                <div class="p-acts"><span class="end"><svg class="i"><use href="#i-phone-off"/></svg></span><span class="acc"><svg class="i"><use href="#i-video"/></svg></span></div>
+              </div>
+              <div class="p-live">
+                <div class="k-av sm"><span>M</span><i></i></div>
+                <b>MacBook</b><small><span class="tm">00:00</span><span class="cq"><i></i><i></i><i></i></span></small>
+                <div class="p-mini"><span class="mv"></span><span class="mb"><svg class="i"><use href="#i-mic"/></svg><svg class="i end"><use href="#i-phone-off"/></svg></span></div>
+                <div class="k-bar sm"><span><svg class="i"><use href="#i-mic"/></svg></span><span><svg class="i"><use href="#i-video"/></svg></span><span class="end"><svg class="i"><use href="#i-phone-off"/></svg></span></div>
+              </div>
+            </div>
+            <div class="ph-home"></div>
+          </div>
+        </div>
+      </div>
+     </div>
+    </div>
+
+    <div class="lab-tabs" role="tablist" aria-label="Choose what to watch">
+      <button role="tab" class="tab on" data-scene="pair" aria-selected="true"><span class="tb"><i></i></span><svg class="i"><use href="#i-qr-code"/></svg><b>Pair</b><small>A code, a QR, or neither internet</small></button>
+      <button role="tab" class="tab" data-scene="send" aria-selected="false"><span class="tb"><i></i></span><svg class="i"><use href="#i-send"/></svg><b>Send</b><small>Any file, any size, straight across</small></button>
+      <button role="tab" class="tab" data-scene="chat" aria-selected="false"><span class="tb"><i></i></span><svg class="i"><use href="#i-message-square"/></svg><b>Chat</b><small>Replies, ticks, and a queue</small></button>
+      <button role="tab" class="tab" data-scene="call" aria-selected="false"><span class="tb"><i></i></span><svg class="i"><use href="#i-video"/></svg><b>Call</b><small>Voice and video on the same line</small></button>
+    </div>
+  </div>
+  </div>
+
+</section>
+
+<!-- ───────── How it works ───────── -->
+<section class="sec" id="how">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Three steps, and no sign-up in any of them</h2>
+      <p>The code you share is the key to a private room that only your devices can open. Once they find each other, the room is no longer needed.</p>
+    </div>
+    <ol class="steps">
+      <li>
+        <div class="step-n" aria-hidden="true">1</div>
+        <h3>Open it on both devices</h3>
+        <p>Dhurta Sync runs in the browser. Nothing to install, though you can add it to your home screen or desktop.</p>
+        <div class="mock mock-open">
+          <div class="mk-bar"><i></i><i></i><i></i><span>sync.dhurta.com</span></div>
+          <div class="mk-row"><span class="mk-av"><svg class="i"><use href="#i-laptop"/></svg></span><b>This device</b><em>Ready</em></div>
+        </div>
+      </li>
+      <li>
+        <div class="step-n" aria-hidden="true">2</div>
+        <h3>Enter the code or scan the QR</h3>
+        <p>A short code on one screen, typed or scanned on the other. No internet at all? An offline QR exchange pairs them over the same network.</p>
+        <div class="mock mock-code">
+          <div class="code">NNC9<span>–</span>FGVT</div>
+          <div class="mk-btns"><span><svg class="i"><use href="#i-qr-code"/></svg>Show QR</span><span><svg class="i"><use href="#i-wifi-off"/></svg>No internet</span></div>
+        </div>
+      </li>
+      <li>
+        <div class="step-n" aria-hidden="true">3</div>
+        <h3>Send</h3>
+        <p>Drop files, paste a link, type a message or start a call. It goes straight across, and the other device confirms what arrived.</p>
+        <div class="mock mock-send">
+          <div class="mk-file"><svg class="i"><use href="#i-file-up"/></svg><div><b>Brand-kit.zip</b><small>1.8 GB · Direct</small></div></div>
+          <div class="bar"><i style="width:72%"></i></div>
+          <div class="mk-meta"><span>72%</span><span>46 MB/s</span></div>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- ───────── Features ───────── -->
+<section class="sec sec-tint" id="features">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Everything you do between your own devices, in one place</h2>
+      <p>Transfers, conversations and calls share the same private connection, so there is one pairing and one thing to trust.</p>
+    </div>
+
+    <div class="bento">
+      <article class="tile t-files">
+        <div class="t-copy">
+          <span class="t-ico"><svg class="i"><use href="#i-folder-open"/></svg></span>
+          <h3>Files and folders of any size</h3>
+          <p>No upload step and no cap. Large transfers are split across parallel channels, every block is verified, and an interrupted transfer picks up where it stopped. Several files can arrive as one ZIP.</p>
+        </div>
+        <div class="mock mock-xfer">
+          <div class="xf"><span class="xf-i"><svg class="i"><use href="#i-archive"/></svg></span><div class="xf-t"><b>Wedding-shoot.zip</b><small>2.4 GB · 41 MB/s · Direct</small><div class="bar"><i style="width:68%"></i></div></div><span class="xf-s"><svg class="i"><use href="#i-pause"/></svg></span></div>
+          <div class="xf"><span class="xf-i"><svg class="i"><use href="#i-image"/></svg></span><div class="xf-t"><b>IMG_2041.heic</b><small>6.2 MB · Saved to downloads</small></div><span class="xf-s ok"><svg class="i"><use href="#i-check"/></svg></span></div>
+          <div class="xf"><span class="xf-i"><svg class="i"><use href="#i-folder-open"/></svg></span><div class="xf-t"><b>Project / assets</b><small>148 files · resumes after a drop</small></div><span class="xf-tag">Resumable</span></div>
+        </div>
+      </article>
+
+      <article class="tile t-qr">
+        <div class="t-copy">
+          <span class="t-ico"><svg class="i"><use href="#i-wifi-off"/></svg></span>
+          <h3>Pairs with no internet</h3>
+          <p>Two QR codes, shown and scanned in turn, are enough to connect devices on the same hotspot or router.</p>
+        </div>
+        <div class="mock mock-qr"><svg class="qr" viewBox="-2 -2 29 29" role="img" aria-label="QR code for sync.dhurta.com" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h7v1h-7zM8 0h2v1h-2zM11 0h3v1h-3zM18 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM10 1h2v1h-2zM13 1h1v1h-1zM18 1h1v1h-1zM24 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h2v1h-2zM12 2h2v1h-2zM16 2h1v1h-1zM18 2h1v1h-1zM20 2h3v1h-3zM24 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM10 3h4v1h-4zM18 3h1v1h-1zM20 3h3v1h-3zM24 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM8 4h1v1h-1zM10 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM18 4h1v1h-1zM20 4h3v1h-3zM24 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM9 5h2v1h-2zM18 5h1v1h-1zM24 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h7v1h-7zM11 7h1v1h-1zM13 7h1v1h-1zM16 7h1v1h-1zM0 8h1v1h-1zM3 8h6v1h-6zM15 8h1v1h-1zM17 8h1v1h-1zM20 8h1v1h-1zM22 8h3v1h-3zM1 9h3v1h-3zM5 9h1v1h-1zM7 9h9v1h-9zM17 9h1v1h-1zM19 9h5v1h-5zM0 10h3v1h-3zM4 10h1v1h-1zM6 10h1v1h-1zM8 10h2v1h-2zM13 10h1v1h-1zM15 10h1v1h-1zM17 10h1v1h-1zM19 10h1v1h-1zM21 10h1v1h-1zM24 10h1v1h-1zM0 11h1v1h-1zM4 11h2v1h-2zM7 11h2v1h-2zM11 11h1v1h-1zM16 11h1v1h-1zM18 11h1v1h-1zM21 11h4v1h-4zM0 12h1v1h-1zM3 12h1v1h-1zM6 12h2v1h-2zM10 12h1v1h-1zM12 12h1v1h-1zM16 12h1v1h-1zM18 12h1v1h-1zM24 12h1v1h-1zM0 13h6v1h-6zM7 13h3v1h-3zM13 13h4v1h-4zM20 13h1v1h-1zM23 13h1v1h-1zM0 14h2v1h-2zM3 14h2v1h-2zM6 14h2v1h-2zM9 14h4v1h-4zM15 14h3v1h-3zM20 14h5v1h-5zM0 15h1v1h-1zM3 15h2v1h-2zM7 15h2v1h-2zM10 15h2v1h-2zM19 15h1v1h-1zM21 15h2v1h-2zM24 15h1v1h-1zM0 16h1v1h-1zM3 16h8v1h-8zM13 16h1v1h-1zM15 16h6v1h-6zM22 16h2v1h-2zM8 17h1v1h-1zM11 17h3v1h-3zM16 17h1v1h-1zM20 17h1v1h-1zM22 17h2v1h-2zM0 18h7v1h-7zM8 18h1v1h-1zM10 18h2v1h-2zM16 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM24 18h1v1h-1zM0 19h1v1h-1zM6 19h1v1h-1zM8 19h1v1h-1zM12 19h2v1h-2zM15 19h2v1h-2zM20 19h1v1h-1zM23 19h1v1h-1zM0 20h1v1h-1zM2 20h3v1h-3zM6 20h1v1h-1zM8 20h2v1h-2zM12 20h1v1h-1zM14 20h7v1h-7zM23 20h2v1h-2zM0 21h1v1h-1zM2 21h3v1h-3zM6 21h1v1h-1zM8 21h1v1h-1zM10 21h1v1h-1zM13 21h2v1h-2zM17 21h2v1h-2zM23 21h2v1h-2zM0 22h1v1h-1zM2 22h3v1h-3zM6 22h1v1h-1zM9 22h2v1h-2zM12 22h1v1h-1zM16 22h2v1h-2zM20 22h5v1h-5zM0 23h1v1h-1zM6 23h1v1h-1zM9 23h1v1h-1zM14 23h1v1h-1zM17 23h4v1h-4zM22 23h3v1h-3zM0 24h7v1h-7zM8 24h3v1h-3zM12 24h5v1h-5zM21 24h1v1h-1zM24 24h1v1h-1z"/></svg><span class="pill"><svg class="i"><use href="#i-wifi-off"/></svg>Local, no internet</span></div>
+      </article>
+
+      <article class="tile t-chat">
+        <div class="t-copy">
+          <span class="t-ico"><svg class="i"><use href="#i-message-square"/></svg></span>
+          <h3>Chat that waits for them</h3>
+          <p>Replies, delivery ticks and search. Write while a device is away and it goes out when they return. History stays on your devices.</p>
+        </div>
+        <div class="mock mock-chat">
+          <div class="b in">Sending the deck now</div>
+          <div class="b out"><div class="q"><b>Them</b>Sending the deck now</div>Got it, thanks<span class="tk"><svg class="i"><use href="#i-check-check"/></svg></span></div>
+          <div class="b out wait">Review at 4?<span class="tk"><svg class="i"><use href="#i-clock"/></svg>Will send when online</span></div>
+        </div>
+      </article>
+
+      <article class="tile t-call">
+        <div class="t-copy">
+          <span class="t-ico"><svg class="i"><use href="#i-video"/></svg></span>
+          <h3>Voice and video, floating</h3>
+          <p>Calls run on the same direct line. Shrink the window, drag it to a corner, or pop it out above other apps. Screen sharing included.</p>
+        </div>
+        <div class="mock mock-call">
+          <div class="call-win">
+            <div class="cw-av">A</div>
+            <div class="cw-meta"><b>Aarav's phone</b><span>12:04</span><span class="cq"><i></i><i></i><i></i></span></div>
+            <div class="cw-btns"><span><svg class="i"><use href="#i-mic"/></svg></span><span><svg class="i"><use href="#i-video"/></svg></span><span><svg class="i"><use href="#i-monitor-up"/></svg></span><span class="end"><svg class="i"><use href="#i-phone-off"/></svg></span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="tile t-trust">
+        <div class="t-copy">
+          <span class="t-ico"><svg class="i"><use href="#i-shield-check"/></svg></span>
+          <h3>Devices you can vouch for</h3>
+          <p>Compare a short code to prove nobody is in the middle, then trust the device. It is checked on every reconnect, and its files can be accepted without a prompt.</p>
+        </div>
+        <div class="mock mock-trust">
+          <div class="tr-row"><span class="tr-av"><svg class="i"><use href="#i-smartphone"/></svg></span><div><b>Shiva phone</b><small>Over the internet</small></div><span class="pill ok"><svg class="i"><use href="#i-shield-check"/></svg>Trusted</span></div>
+          <div class="tr-code"><small>Verification code</small><span>482 913</span></div>
+          <div class="tr-sw"><span>Accept files automatically</span><i class="sw on"></i></div>
+        </div>
+      </article>
+
+      <article class="tile t-clip">
+        <div class="t-copy">
+          <span class="t-ico"><svg class="i"><use href="#i-clipboard-paste"/></svg></span>
+          <h3>Clipboard and share sheet</h3>
+          <p>Copy on one device, send the clipboard to the other. On Android and desktop Chrome, share straight from any app into Dhurta Sync.</p>
+        </div>
+        <div class="mock mock-clip">
+          <div class="clip"><small>Clipboard</small>https://maps.app/…q=Café+Lumière</div>
+          <div class="clip-btn"><svg class="i"><use href="#i-send"/></svg>Send clipboard</div>
+        </div>
+      </article>
+
+      <article class="tile t-all">
+        <div class="t-copy">
+          <span class="t-ico"><svg class="i"><use href="#i-users"/></svg></span>
+          <h3>One to many, and a history you can search</h3>
+          <p>Send to every connected device at once. Find an old transfer by file or device name. Only names and sizes are kept, never contents.</p>
+        </div>
+        <div class="mock mock-all">
+          <div class="to-all"><span class="n"><svg class="i"><use href="#i-laptop"/></svg></span><span class="n"><svg class="i"><use href="#i-smartphone"/></svg></span><span class="n"><svg class="i"><use href="#i-tablet"/></svg></span><em>All connected devices</em></div>
+          <div class="srch"><svg class="i"><use href="#i-search"/></svg>holiday<i></i></div>
+          <div class="hrow"><svg class="i"><use href="#i-image"/></svg><b>holiday-photos.zip</b><small>To Shiva phone</small></div>
+        </div>
+      </article>
+    </div>
+
+    <ul class="more">
+      <li><svg class="i"><use href="#i-bell-off"/></svg>Mute a chat, keep the unread count</li>
+      <li><svg class="i"><use href="#i-download"/></svg>Install as an app on phone or desktop</li>
+      <li><svg class="i"><use href="#i-layers"/></svg>A picture-in-picture call that follows you</li>
+      <li><svg class="i"><use href="#i-key-round"/></svg>Optional relay settings for strict networks</li>
+      <li><svg class="i"><use href="#i-history"/></svg>Drafts saved in every conversation</li>
+      <li><svg class="i"><use href="#i-unplug"/></svg>Clear help when two devices cannot reach each other</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ───────── Privacy ───────── -->
+<section class="sec" id="privacy">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>What leaves your devices, and what never does</h2>
+      <p>Being direct is the privacy model. Here is the whole picture, including the small part that does touch the internet.</p>
+    </div>
+<figure class="stage" aria-label="Two devices connected by a direct line. A short sealed handshake passes through a public relay, then the files travel directly between the devices.">
+    <svg class="stage-svg wide" viewBox="0 0 1200 440" role="img" aria-hidden="true">
+      <defs>
+        <linearGradient id="beam" gradientUnits="userSpaceOnUse" x1="248" x2="952" y1="0" y2="0"><stop offset="0" stop-color="#3bd4f2" stop-opacity="0"/><stop offset=".15" stop-color="#3bd4f2"/><stop offset=".85" stop-color="#3bd4f2"/><stop offset="1" stop-color="#3bd4f2" stop-opacity="0"/></linearGradient>
+        <radialGradient id="halo"><stop offset="0" stop-color="#3bd4f2" stop-opacity=".35"/><stop offset="1" stop-color="#3bd4f2" stop-opacity="0"/></radialGradient>
+        <filter id="soft" filterUnits="userSpaceOnUse" x="200" y="230" width="800" height="100"><feGaussianBlur stdDeviation="6"/></filter>
+      </defs>
+      <!-- the sealed handshake, only at the start -->
+      <g class="handshake">
+        <path d="M200 232 C 260 60, 440 56, 600 56" class="arc"/>
+        <path d="M1000 232 C 940 60, 760 56, 600 56" class="arc"/>
+        <circle cx="600" cy="56" r="26" class="broker"/>
+        <use href="#i-server" x="588" y="44" width="24" height="24" class="broker-ico"/>
+        <text x="600" y="108" text-anchor="middle" class="cap">Sealed handshake, then it steps aside</text>
+      </g>
+      <!-- the direct line -->
+      <ellipse cx="600" cy="280" rx="420" ry="40" fill="url(#halo)" opacity=".6"/>
+      <line x1="248" y1="280" x2="952" y2="280" stroke="url(#beam)" stroke-width="10" filter="url(#soft)" opacity=".55"/>
+      <line x1="248" y1="280" x2="952" y2="280" stroke="url(#beam)" stroke-width="2.5"/>
+      <g class="packets">
+        <circle r="5" class="pk"><animateMotion dur="2.6s" repeatCount="indefinite" path="M248 280 L952 280"/></circle>
+        <circle r="5" class="pk"><animateMotion dur="2.6s" begin="-.9s" repeatCount="indefinite" path="M248 280 L952 280"/></circle>
+        <circle r="5" class="pk"><animateMotion dur="2.6s" begin="-1.7s" repeatCount="indefinite" path="M248 280 L952 280"/></circle>
+        <circle r="4" class="pk back"><animateMotion dur="3.4s" begin="-.4s" repeatCount="indefinite" path="M952 292 L248 292"/></circle>
+      </g>
+      <!-- devices -->
+      <g class="dev" transform="translate(152 232)">
+        <rect width="96" height="96" rx="26"/><use href="#i-laptop" x="26" y="26" width="44" height="44"/>
+        <text x="48" y="132" text-anchor="middle" class="nm">Laptop</text>
+      </g>
+      <g class="dev" transform="translate(952 232)">
+        <rect width="96" height="96" rx="26"/><use href="#i-smartphone" x="26" y="26" width="44" height="44"/>
+        <text x="48" y="132" text-anchor="middle" class="nm">Phone</text>
+      </g>
+      <!-- chips on the line -->
+      <g class="chip" transform="translate(430 322)"><rect width="150" height="34" rx="17"/><text x="75" y="22" text-anchor="middle">Direct · same Wi-Fi</text></g>
+      <g class="chip" transform="translate(600 322)"><rect width="170" height="34" rx="17"/><text x="85" y="22" text-anchor="middle">End-to-end encrypted</text></g>
+      <g class="chip mute" transform="translate(502 372)"><rect width="196" height="34" rx="17"/><text x="98" y="22" text-anchor="middle">Every block checked (SHA-256)</text></g>
+    </svg>
+
+    <svg class="stage-svg tall" viewBox="0 0 360 560" role="img" aria-hidden="true">
+      <defs>
+        <linearGradient id="beamv" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="150" y2="410"><stop offset="0" stop-color="#3bd4f2" stop-opacity="0"/><stop offset=".15" stop-color="#3bd4f2"/><stop offset=".85" stop-color="#3bd4f2"/><stop offset="1" stop-color="#3bd4f2" stop-opacity="0"/></linearGradient>
+      </defs>
+      <g class="handshake">
+        <path d="M120 120 C 40 150, 40 190, 120 230" class="arc"/>
+        <circle cx="62" cy="180" r="18" class="broker"/>
+        <use href="#i-server" x="52" y="170" width="20" height="20" class="broker-ico"/>
+        <text x="86" y="184" class="cap">Sealed handshake</text>
+      </g>
+      <line x1="236" y1="150" x2="236" y2="410" stroke="url(#beamv)" stroke-width="2.5"/>
+      <g class="packets">
+        <circle r="4.5" class="pk"><animateMotion dur="2.4s" repeatCount="indefinite" path="M236 150 L236 410"/></circle>
+        <circle r="4.5" class="pk"><animateMotion dur="2.4s" begin="-1.2s" repeatCount="indefinite" path="M236 150 L236 410"/></circle>
+      </g>
+      <g class="dev" transform="translate(188 60)"><rect width="96" height="96" rx="26"/><use href="#i-laptop" x="26" y="26" width="44" height="44"/><text x="-12" y="52" text-anchor="end" class="nm">Laptop</text></g>
+      <g class="dev" transform="translate(188 404)"><rect width="96" height="96" rx="26"/><use href="#i-smartphone" x="26" y="26" width="44" height="44"/><text x="-12" y="52" text-anchor="end" class="nm">Phone</text></g>
+      <g class="chip" transform="translate(30 290)"><rect width="176" height="32" rx="16"/><text x="88" y="21" text-anchor="middle">End-to-end encrypted</text></g>
+      <g class="chip mute" transform="translate(30 330)"><rect width="176" height="32" rx="16"/><text x="88" y="21" text-anchor="middle">Direct connection</text></g>
+    </svg>
+  </figure>
+    <div class="priv">
+      <div class="priv-col never">
+        <h3><svg class="i"><use href="#i-lock"/></svg>Never leaves your devices</h3>
+        <ul>
+          <li>File contents, folders and clipboard text</li>
+          <li>Chat messages and their history</li>
+          <li>Call audio, video and shared screens</li>
+          <li>The list of devices you trust</li>
+        </ul>
+        <p class="note">All of it is encrypted between the two devices, and each file block is checked before it is accepted.</p>
+      </div>
+      <div class="priv-col seen">
+        <h3><svg class="i"><use href="#i-eye-off"/></svg>What an outsider can see</h3>
+        <ul>
+          <li><b>A sealed handshake.</b> To find each other, devices swap connection details through a public message broker. They are encrypted with a key made from your room code, which the broker never gets.</li>
+          <li><b>Your network address.</b> A public STUN server helps devices discover how to reach each other, as in any video-call app.</li>
+        </ul>
+        <p class="note">If a strict network forces a relay, the traffic stays encrypted end to end. You can choose your own relay in settings.</p>
+      </div>
+    </div>
+    <ul class="proofs">
+      <li><b>AES-GCM</b><span>seals every handshake message</span></li>
+      <li><b>WebRTC</b><span>direct, encrypted data channels</span></li>
+      <li><b>SHA-256</b><span>verifies every block of a file</span></li>
+      <li><b>ECDSA</b><span>pins the identity of trusted devices</span></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ───────── Comparison ───────── -->
+<section class="sec sec-tint" id="compare">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>How it differs from the usual ways of moving files</h2>
+      <p>General patterns, not a review of any single product.</p>
+    </div>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th scope="col"><span class="sr">Question</span></th><th scope="col">Cloud links and email</th><th scope="col">Chat apps</th><th scope="col" class="us">Dhurta Sync</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Account needed</th><td>Usually</td><td>Always</td><td class="us">Never</td></tr>
+          <tr><th scope="row">File size limit</th><td>A quota or a cap</td><td>A cap, often small</td><td class="us">None</td></tr>
+          <tr><th scope="row">Copy kept on a server</th><td>Yes, until you delete it</td><td>Yes</td><td class="us">No</td></tr>
+          <tr><th scope="row">Works on a router with no internet</th><td>No</td><td>No</td><td class="us">Yes, after an offline QR pairing</td></tr>
+          <tr><th scope="row">Speed depends on</th><td>Upload, then download</td><td>Upload, then download</td><td class="us">The link between the two devices</td></tr>
+          <tr><th scope="row">Chat and calls with the same pairing</th><td>No</td><td>Yes</td><td class="us">Yes</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── Platforms ───────── -->
+<section class="sec" id="platforms">
+  <div class="wrap plat">
+    <div class="sec-head left">
+      <h2>On everything you already own</h2>
+      <p>Any current browser works. Install it from the browser menu to get its own window, a home-screen icon, offline loading and the share sheet.</p>
+    </div>
+    <ul class="os">
+      <li><svg class="i"><use href="#i-smartphone"/></svg><b>Android</b><span>Chrome, with share sheet and notifications</span></li>
+      <li><svg class="i"><use href="#i-tablet"/></svg><b>iPhone and iPad</b><span>Safari, added to the home screen</span></li>
+      <li><svg class="i"><use href="#i-laptop"/></svg><b>Windows, macOS, Linux</b><span>Chrome, Edge, Firefox or Safari; pop-out calls in Chrome and Edge</span></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ───────── FAQ ───────── -->
+<section class="sec sec-tint" id="faq">
+  <div class="wrap faq-wrap">
+    <div class="sec-head left"><h2>Questions people ask first</h2><p>The honest answers, including the limits.</p></div>
+    <div class="faq">
+      <details><summary>Do both devices need to be online at the same time?<svg class="i"><use href="#i-chevron-down"/></svg></summary><p>Yes. Nothing is stored in between, so the sender and receiver both need Dhurta Sync open. Messages you write while a device is away are kept on your device and sent when it comes back.</p></details>
+      <details><summary>Is anything uploaded to your servers?<svg class="i"><use href="#i-chevron-down"/></svg></summary><p>There is no Dhurta server that touches your data. The site is static pages. Devices introduce themselves through a public message broker using sealed messages, then connect directly.</p></details>
+      <details><summary>Why did two devices on the same Wi-Fi not connect?<svg class="i"><use href="#i-chevron-down"/></svg></summary><p>On some Android phones, Chrome needs the "Nearby devices" permission to find devices on your network. Dhurta Sync has a connection check and a guide that walks through it. Guest networks that isolate devices also block direct connections.</p></details>
+      <details><summary>Does it work while my phone is locked or the app is in the background?<svg class="i"><use href="#i-chevron-down"/></svg></summary><p>Mobile browsers pause web pages in the background, which can pause a transfer. Keep the app open for large files. Installing it helps, and calls keep the screen awake.</p></details>
+      <details><summary>Is there a file size limit?<svg class="i"><use href="#i-chevron-down"/></svg></summary><p>Dhurta Sync sets none. Practical limits come from your devices, such as free storage and how much a phone browser can hold in memory.</p></details>
+      <details><summary>How do I know I am talking to the right device?<svg class="i"><use href="#i-chevron-down"/></svg></summary><p>Both devices show the same short verification code. If the codes match, nobody is in the middle. Trust the device once and it is checked automatically from then on.</p></details>
+      <details><summary>Does it cost anything?<svg class="i"><use href="#i-chevron-down"/></svg></summary><p>No account, no plan, no limits to unlock. The code is open on GitHub.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── Final CTA ───────── -->
+<section class="cta">
+  <div class="wrap cta-in">
+    <h2>Try it with the two devices in front of you</h2>
+    <p>It takes about as long as reading this sentence.</p>
+    <div class="hero-cta">
+      <a class="btn btn-solid btn-lg" href="https://sync.dhurta.com">Open Dhurta Sync<svg class="i"><use href="#i-arrow-up-right"/></svg></a>
+      <a class="btn btn-line btn-lg" href="https://github.com/prashantkeshr/Dhurta-Sync" rel="noopener">View the source</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <a class="brand" href="#top"><img src="assets/favicon.svg" alt="" width="24" height="24"><span>Dhurta Sync</span></a>
+    <nav aria-label="Footer"><a href="https://sync.dhurta.com">Open the app</a><a href="https://github.com/prashantkeshr/Dhurta-Sync" rel="noopener">GitHub</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a></nav>
+    <small>© <span id="yr">2026</span> Dhurta. Built to keep your files between you and the other device.</small>
+  </div>
+</footer>
+<script src="site.js" defer></script>
+</body>
+</html>
