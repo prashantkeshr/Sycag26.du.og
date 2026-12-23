@@ -295,7 +295,7 @@ export class Hub extends Emitter {
     const out = [];
     for (const [id, link] of this.links) {
       const p = this.peers.get(id);
-      out.push({ id, name: p?.name || 'Device', qr: !!p && [...p.rooms].every(c => c === 'qr'), ...(await link.diagnose()) });
+      out.push({ id, name: p?.name || 'Device', os: p?.os || '', qr: !!p && [...p.rooms].every(c => c === 'qr'), ...(await link.diagnose()) });
     }
     for (const p of this.peers.values()) {          // devices between attempts still need to be explained
       if (!this.links.has(p.id)) out.push({ id: p.id, name: p.name || 'Device', qr: false, state: 'waiting', noLink: true, ageMs: 0 });

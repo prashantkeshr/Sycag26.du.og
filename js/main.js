@@ -110,7 +110,9 @@ setInterval(() => {
     if (!tryingSince.has(p.id)) { tryingSince.set(p.id, now); continue; }
     if (now - tryingSince.get(p.id) < 15000 || now - (hinted.get(p.id) || 0) < 120000 || document.hidden) continue;
     hinted.set(p.id, now);
-    toast(`Still connecting to ${nameOfPeer(p.id)}. The network may be blocking a direct connection.`, { ico: 'wifi-off', ms: 15000, action: { label: 'Check connection', fn: () => import('./ui/netcheck.js').then(m => m.openConnectionCheck()) } });
+    const android = /Android/i.test(navigator.userAgent);
+    toast(android ? `Still connecting to ${nameOfPeer(p.id)}. On Android this is usually the Nearby devices permission.` : `Still connecting to ${nameOfPeer(p.id)}. The network may be blocking a direct connection.`,
+      { ico: 'wifi-off', ms: 20000, action: android ? { label: 'Allow it', fn: () => import('./ui/netcheck.js').then(m => m.openNearbyGuide()) } : { label: 'Check connection', fn: () => import('./ui/netcheck.js').then(m => m.openConnectionCheck()) } });
   }
   for (const id of [...tryingSince.keys()]) if (!hub.peers.has(id)) { tryingSince.delete(id); hinted.delete(id); }
 }, 3000);
