@@ -596,3 +596,12 @@ button.member:hover { background: var(--s2); }
 .cq.fair i:nth-child(-n+2) { background: var(--warn); opacity: 1; }
 .cq.poor i:nth-child(1) { background: var(--bad, #ff6b6b); opacity: 1; }
 .badge.warn { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+/* First-run tour */
+.tour { display: grid; gap: 10px; text-align: center; justify-items: center; padding: 6px 0 2px; }
+.tour-ico { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 20px; background: var(--accent-soft); color: var(--accent); }
+.tour h3 { margin: 6px 0 0; }
+.tour p { max-width: 36ch; margin: 0; }
+.tour-dots { display: flex; gap: 6px; margin: 6px 0; }
+.tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line-2); }
+.tour-dots i.on { background: var(--accent); width: 20px; border-radius: 4px; }
+.tour .actions { display: flex; gap: 10px; justify-content: center; width: 100%; }

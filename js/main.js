@@ -193,8 +193,9 @@ xfer.on('update', rec => {
 // A space that has connected to someone is kept so the devices find each other again.
 hub.on('link:state', (id, s) => {
   if (s !== 'connected') return;
+  const first = [...(hub.peers.get(id)?.rooms || [])].some(code => { const s = spaces.find(code); return s && !s.paired; });
   for (const code of hub.peers.get(id)?.rooms || []) spaces.markPaired(code);
-  toast(`${hub.peers.get(id)?.name || 'Device'} connected`, { ico: 'link' });
+  toast(first ? `${hub.peers.get(id)?.name || 'Device'} connected and remembered. It will reconnect on its own next time.` : `${hub.peers.get(id)?.name || 'Device'} connected`, { ico: 'link', ms: first ? 6000 : undefined });
 });
 for (const e of ['peer:add', 'peer:update', 'peer:remove', 'link:state', 'room:status']) hub.on(e, () => { renderTop(); paintStrip(); });
 bus.on('spaces', renderTop);
@@ -221,6 +222,7 @@ var ready = (async () => { await hub.initIdentity(); await bootSpaces(); })();
   sweepStaleDownloads().catch(() => {});
   await ready;
   renderTop();
+  if (!codeFromLocation()) setTimeout(() => import('./ui/tour.js').then(m => m.maybeTour(Object.keys(known.map).length > 0 || spaces.list.some(s => s.paired))), 1500);       // first visit only
 })();
 
 import('./ui/call.js').then(m => m.initCalls());

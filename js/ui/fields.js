@@ -106,6 +106,11 @@ export class LinkStage {
     this.ctl = document.createElement('div'); this.ctl.className = 'zoomctl'; this.ctl.hidden = true;
     this.ctl.append(btn('Zoom in', '+', () => this.zoomBy(1.25)), btn('Zoom out', '−', () => this.zoomBy(0.8)), btn('Fit all devices', 'Fit', () => this.fitAll()));
     wrap.append(this.ctl);
+    addEventListener('keydown', e => {                       // keyboard zoom for the dashboard: + / - to zoom, 0 to fit
+      if (!this.peers.length || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(e.target.tagName) || e.target.isContentEditable) return;
+      if (document.querySelector('dialog[open], .dialog, .call')) return;
+      if (e.key === '+' || e.key === '=') this.zoomBy(1.25); else if (e.key === '-' || e.key === '_') this.zoomBy(0.8); else if (e.key === '0') this.fitAll();
+    });
     wrap.addEventListener('wheel', e => {
       if (!this.peers.length) return;
       e.preventDefault();                                                       // a trackpad pinch arrives as Ctrl+wheel
