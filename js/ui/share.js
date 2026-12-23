@@ -1,7 +1,7 @@
 import { hub, xfer } from '../app.js';
 import { takeShare } from '../core/share.js';
 import { h, icon, dialog, toast } from './dom.js';
-import { connectedPeers, pickPeer, sendFiles } from './dialogs.js';
+import { connectedPeers, pickPeer, sendFiles, expandPeer } from './dialogs.js';
 
 // Waits for a device to connect (the app has only just opened when a share arrives).
 function waitForPeer(ms = 120000) {
@@ -30,10 +30,10 @@ export async function handleShareLaunch() {
     const id = await pickPeer(share.files);
     if (id) {
       await sendFiles(id, share.files);
-      if (share.text) xfer.sendText(id, share.text);
+      if (share.text) for (const x of expandPeer(id)) xfer.sendText(x, share.text);
     }
   } else {
     const id = await pickPeer([], 'Send this text to…');
-    if (id) { await xfer.sendText(id, share.text); toast('Sent', { ico: 'send' }); }
+    if (id) { for (const x of expandPeer(id)) await xfer.sendText(x, share.text); toast('Sent', { ico: 'send' }); }
   }
 }

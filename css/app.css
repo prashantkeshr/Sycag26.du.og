@@ -586,3 +586,5 @@ button.member:hover { background: var(--s2); }
 .thread-search .field { flex: 1; height: 38px; }
 .thread-search .ts-count { font-size: var(--fs-s); color: var(--text-3); white-space: nowrap; }
 .msg[hidden] { display: none; }
+.hist-search { width: 100%; max-width: 420px; margin: 0 0 14px; height: 42px; }
+.hist-row[hidden] { display: none; }

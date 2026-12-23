@@ -4,7 +4,7 @@ import { LinkStrip, refreshPalette } from './ui/fields.js';
 import { installSprite, icon, esc, h, toast, copyText } from './ui/dom.js';
 import { mark } from './ui/marks.js';
 import { initSend } from './ui/send.js';
-import { openPairDialog, showIncoming, joinWithCode } from './ui/dialogs.js';
+import { openPairDialog, showIncoming, joinWithCode, autoDevices } from './ui/dialogs.js';
 import { fileLabel } from './ui/convo.js';
 import { activityMap } from './ui/uistate.js';
 import { saveReceived, saveZip, zippable } from './ui/save.js';
@@ -144,7 +144,7 @@ xfer.on('incoming', rec => {
   const inChat = viewingChat(rec.peer);
   if (!inChat) { chat.unread.set(rec.peer, (chat.unread.get(rec.peer) || 0) + 1); chat.emit('unread'); }
   attention('Incoming files', `${nameOfPeer(rec.peer)} wants to send ${rec.files.length} file(s)`);
-  if (mode === 'always' || (mode === 'paired' && paired)) {
+  if (mode === 'always' || (mode === 'paired' && paired) || (paired && autoDevices.has(rec.peer))) {
     xfer.accept(rec.x);
     if (!inChat) toast(`${nameOfPeer(rec.peer)} is sending ${fileLabel(rec.files)}`, { ico: 'arrow-down', action: { label: 'Open', fn: () => openChat(rec.peer) } });
     return;

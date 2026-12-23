@@ -1,4 +1,5 @@
 import { hub, xfer, settings, spaces, bus } from '../app.js';
+import { ls } from '../core/util.js';
 import { shareLink, formatCode, parseCode } from '../core/crypto.js';
 import { formatBytes } from '../core/util.js';
 import { trust } from '../core/trust.js';
@@ -184,6 +185,7 @@ export function openPeerSheet(peerId, ui) {
         if (!t) { toast('Nothing to send. Copy some text first, or allow clipboard access.', { ico: 'clipboard', ms: 4500 }); return; }
         await xfer.sendText(peerId, t); toast('Clipboard sent', { ico: 'send' });
       }),
+      ['ok', 'offline'].includes(trust.check(peerId, link)) && row('shield-check', autoDevices.has(peerId) ? 'Stop accepting files automatically' : 'Accept files automatically', autoDevices.has(peerId) ? 'Files from this device need your approval again' : 'Files from this trusted device are saved without asking', () => { autoDevices.set(peerId, !autoDevices.has(peerId)); toast(autoDevices.has(peerId) ? 'Files from this device will be accepted automatically' : 'You will be asked before accepting files from this device', { ico: 'shield-check', ms: 4000 }); d.close(); }),
       row('message-square', 'Open chat', 'Message this device', () => { d.close(); location.hash = `#/chat/${peerId}`; }),
       live && row('phone', 'Voice call', 'Talk directly, nothing is recorded', () => { d.close(); import('./call.js').then(m => m.startCall(peerId, false)); }),
       live && row('video', 'Video call', 'Camera, microphone and screen sharing', () => { d.close(); import('./call.js').then(m => m.startCall(peerId, true)); }),
@@ -273,10 +275,20 @@ export function showIncoming(rec) {
 
 // ───────────────────────── Sending ─────────────────────────
 
+// '*' stands for every connected device ("Send to all").
+export const expandPeer = id => (id === '*' ? connectedPeers().map(p => p.id) : [id]);
+
+// Devices you chose to accept files from without asking. Only offered for trusted devices.
+export const autoDevices = {
+  has: id => !!(ls.get('autoDevices') || {})[id],
+  set(id, on) { const m = { ...(ls.get('autoDevices') || {}) }; if (on) m[id] = 1; else delete m[id]; ls.set('autoDevices', m); },
+};
+
 export async function sendFiles(peerId, files) {
+  const ids = expandPeer(peerId);
   try {
-    await xfer.sendFiles(peerId, files);
-    toast(`Waiting for ${hub.peers.get(peerId)?.name || 'device'} to accept`, { ico: 'send' });
+    for (const id of ids) await xfer.sendFiles(id, files);
+    toast(ids.length > 1 ? `Waiting for ${ids.length} devices to accept` : `Waiting for ${hub.peers.get(ids[0])?.name || 'device'} to accept`, { ico: 'send' });
   } catch (e) { toast(e.message, { ico: 'circle-alert' }); }
 }
 
@@ -287,7 +299,9 @@ export function pickPeer(files, label) {
     if (peers.length === 1) return resolve(peers[0].id);
     const d = dialog({
       title: label || `Send ${files.length} ${files.length === 1 ? 'file' : 'files'} to…`,
-      body: h('div.dev-list', null, ...peers.map(p => h('button.dev-row', { onclick: () => { resolve(p.id); chosen = true; d.close(); }, html: `${mark(p.id, p.kind, 40)}<span class="grow-t"><b>${esc(p.name)}</b><small>${esc(p.os || '')}</small></span>` }))),
+      body: h('div.dev-list', null,
+        h('button.dev-row', { onclick: () => { resolve('*'); chosen = true; d.close(); }, html: `<span class="mark" style="--sz:40px;border-radius:12px">${icon('users')}</span><span class="grow-t"><b>All connected devices</b><small>${peers.length} devices</small></span>` }),
+        ...peers.map(p => h('button.dev-row', { onclick: () => { resolve(p.id); chosen = true; d.close(); }, html: `${mark(p.id, p.kind, 40)}<span class="grow-t"><b>${esc(p.name)}</b><small>${esc(p.os || '')}</small></span>` }))),
       onClose: () => { if (!chosen) resolve(null); },
     });
     let chosen = false;
