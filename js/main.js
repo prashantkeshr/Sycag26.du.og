@@ -204,6 +204,21 @@ clip.on('received', ({ peer, text, applied }) => {
 let warnedClip = false;
 clip.on('blocked', () => { if (!warnedClip) { warnedClip = true; toast('Allow clipboard access in your browser to keep your clipboard in sync.', { ico: 'clipboard', ms: 6000 }); } });
 
+// A join link opened while the installed app is already running arrives here instead of reloading the page
+// (manifest launch_handler focus-existing). Without this the code in the link would be silently dropped.
+if ('launchQueue' in window) {
+  launchQueue.setConsumer(async params => {
+    for (const url of params.targetURLs || []) {
+      try {
+        const u = new URL(url);
+        const m = /#\/join\/([A-Za-z0-9-]+)/.exec(u.hash);
+        if (m) { location.hash = `#/join/${m[1]}`; return; }
+        if (u.searchParams.has('share')) { location.href = url; return; }
+      } catch { /* not a URL we understand */ }
+    }
+  });
+}
+
 // Opened from the system share sheet (see manifest share_target and sw.js).
 if (new URLSearchParams(location.search).has('share')) {
   const u = new URL(location.href); u.searchParams.delete('share');
