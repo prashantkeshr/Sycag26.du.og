@@ -59,6 +59,8 @@ export class LinkStage {
     this.yaw = 0; this.pitch = 0; this.tYaw = 0; this.tPitch = 0; this.cy = 0.5;
     this.nodeEls = new Map();
     this.meEl = null;
+    this.zoom = 1; this.tZoom = 1; this.panX = 0; this.panY = 0; this.tPanX = 0; this.tPanY = 0;
+    this.manual = false;          // true once the person zooms or pans themselves; until then the scene fits itself to the devices
     this.loop = new Loop(t => this.frame(t));
     observe(canvas, this.loop, () => {});
     const wrap = canvas.parentElement;
@@ -68,13 +70,87 @@ export class LinkStage {
       this.tPitch = ((e.clientY - r.top) / r.height - .5) * -.12;
     });
     wrap.addEventListener('pointerleave', () => { this.tYaw = 0; this.tPitch = 0; });
+    this._zoomUi(wrap);
     if (reducedMotion()) this.loop.once(); else this.loop.start();
   }
 
   setMeNode(el) { this.meEl = el; }
   bindNode(id, el) { this.nodeEls.set(id, el); }
   unbindNode(id) { this.nodeEls.delete(id); }
-  setPeers(list) { this.peers = list; if (reducedMotion()) this.loop.once(); }
+  setPeers(list) {
+    this.peers = list;
+    if (this.ctl) this.ctl.hidden = list.length === 0;
+    if (reducedMotion()) this.loop.once();
+  }
+
+  // ── Zoom and pan: buttons, Ctrl+wheel or trackpad pinch, two-finger pinch, and dragging the background ──
+  zoomBy(f, cx, cy) {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, r = this.canvas.getBoundingClientRect();
+    const z = Math.min(2.4, Math.max(0.3, this.tZoom * f)), k = z / this.tZoom;
+    if (cx != null) {                    // keep the point under the fingers or cursor where it is
+      const dx = cx - r.left - w / 2 - this.tPanX, dy = cy - r.top - h * this.cy - this.tPanY;
+      this.tPanX += dx * (1 - k); this.tPanY += dy * (1 - k);
+    } else { this.tPanX *= k; this.tPanY *= k; }
+    this.tZoom = z; this.manual = true; this.redraw();
+  }
+  panBy(dx, dy) {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    this.tPanX = Math.max(-w, Math.min(w, this.tPanX + dx)); this.tPanY = Math.max(-h, Math.min(h, this.tPanY + dy));
+    this.manual = true; this.redraw();
+  }
+  fitAll() { this.manual = false; this.tPanX = 0; this.tPanY = 0; this.redraw(); }
+
+  _zoomUi(wrap) {
+    const btn = (label, text, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'zbtn'; b.setAttribute('aria-label', label); b.title = label; b.textContent = text; b.addEventListener('click', fn); return b; };
+    this.ctl = document.createElement('div'); this.ctl.className = 'zoomctl'; this.ctl.hidden = true;
+    this.ctl.append(btn('Zoom in', '+', () => this.zoomBy(1.25)), btn('Zoom out', '−', () => this.zoomBy(0.8)), btn('Fit all devices', 'Fit', () => this.fitAll()));
+    wrap.append(this.ctl);
+    wrap.addEventListener('wheel', e => {
+      if (!this.peers.length) return;
+      e.preventDefault();                                                       // a trackpad pinch arrives as Ctrl+wheel
+      this.zoomBy(Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0016)), e.clientX, e.clientY);
+    }, { passive: false });
+    const ptrs = new Map(); let last = null, moved = 0;
+    const onBg = e => !e.target.closest('.node, button, a, input, textarea, .pair, .zoomctl, .dropveil');
+    wrap.addEventListener('pointerdown', e => {
+      if (!onBg(e) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0;
+      last = ptrs.size === 2 ? this._pinch(ptrs) : null;
+    });
+    wrap.addEventListener('pointermove', e => {
+      const p = ptrs.get(e.pointerId); if (!p || !this.peers.length) return;
+      if (ptrs.size === 2) {
+        ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const now = this._pinch(ptrs);
+        if (last && last.d > 0) { this.zoomBy(now.d / last.d, now.x, now.y); this.panBy(now.x - last.x, now.y - last.y); }
+        last = now; return;
+      }
+      const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy);
+      p.x = e.clientX; p.y = e.clientY;
+      if (moved > 6) this.panBy(dx, dy);
+    });
+    const end = e => { ptrs.delete(e.pointerId); last = null; };
+    wrap.addEventListener('pointerup', end); wrap.addEventListener('pointercancel', end);
+  }
+  _pinch(ptrs) {
+    const [a, b] = [...ptrs.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+  }
+
+  // The zoom that keeps every device on screen, never more than 1 (no automatic zoom in).
+  autoZoom(w, h, pos) {
+    const cx = w / 2, cy = h * this.cy, narrow = w < 700;
+    const padX = narrow ? 56 : 80, padTop = 70, padBottom = narrow ? 70 : 90;
+    let k = 1;
+    for (const p of this.peers) {
+      const q = pos.get(p.id); if (!q) continue;
+      const pt = this.project(q.x, 36, q.z, w, h, 1, false);
+      const dx = Math.abs(pt.x - cx), dy = pt.y - cy;
+      if (dx > 1) k = Math.min(k, (w / 2 - padX) / dx);
+      if (dy < -1) k = Math.min(k, (cy - padTop) / -dy); else if (dy > 1) k = Math.min(k, (h - cy - padBottom) / dy);
+    }
+    return Math.max(0.42, Math.min(1, k));
+  }
   setActivity(map) { this.activity = map; }
   redraw() { if (reducedMotion()) this.loop.once(); }
 
@@ -88,21 +164,21 @@ export class LinkStage {
     this.peers.forEach((p, i) => {
       const ring = Math.floor(i / perRing), idx = i % perRing;
       const inRing = Math.min(perRing, n - ring * perRing);
-      const ang = -Math.PI / 2 - (ring % 2 ? Math.PI / inRing : 0) + (idx / inRing) * TAU;
-      const R = (330 + ring * 150) * (w < 700 ? 1.6 : 1);
+      const ang = -Math.PI / 2 - (ring % 2 ? Math.PI / perRing : 0) + (idx / inRing) * TAU;      // outer rings sit half a step off the inner ring, so nothing lines up behind another device
+      const R = (330 + ring * 270) * (w < 700 ? 1.6 : 1);
       out.set(p.id, { x: Math.cos(ang) * R * this.stretch(R, w), z: Math.sin(ang) * R, ring });
     });
     return out;
   }
 
-  project(x, y, z, w, h) {
+  project(x, y, z, w, h, zm = this.zoom, pan = true) {
     const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
     const x1 = x * cy - z * sy, z1 = x * sy + z * cy;
     const pit = 0.98 + this.pitch, cp = Math.cos(pit), sp = Math.sin(pit);
     const y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
     const f = Math.min(w, h * 1.5) * 1.15, camD = 900;
     const s = f / (camD - z2 * 0.55 + 0.001);
-    return { x: w / 2 + x1 * s * 0.7, y: h * this.cy - y2 * s * 0.7, s: s / (f / camD) };
+    return { x: w / 2 + (pan ? this.panX : 0) + x1 * s * 0.7 * zm, y: h * this.cy + (pan ? this.panY : 0) - y2 * s * 0.7 * zm, s: s / (f / camD) };
   }
 
   frame(t) {
@@ -114,6 +190,8 @@ export class LinkStage {
     this.cy += ((this.lift ?? (this.cover === false ? 0.5 : (w < 700 ? 0.23 : 0.3))) - this.cy) * 0.08;
     ctx.clearRect(0, 0, w, h);
     const pos = this.layout(w);
+    if (!this.manual) this.tZoom = this.autoZoom(w, h, pos);
+    this.zoom += (this.tZoom - this.zoom) * 0.16; this.panX += (this.tPanX - this.panX) * 0.2; this.panY += (this.tPanY - this.panY) * 0.2;
     const proj = (x, y, z) => this.project(x, y, z, w, h);
 
     // floor grid, fading radially so the scene reads as a lit platform
@@ -132,7 +210,7 @@ export class LinkStage {
 
     // concentric dotted rings echo the logo's dotted links
     ctx.setLineDash([2, 9]); ctx.lineCap = 'round'; ctx.lineWidth = 1.6;
-    const rings = [330, 480, 630].map(r => r * (w < 700 ? 1.6 : 1)).slice(0, Math.max(1, Math.ceil(this.peers.length / 6) + 1));
+    const rings = [330, 600, 870].map(r => r * (w < 700 ? 1.6 : 1)).slice(0, Math.max(1, Math.ceil(this.peers.length / 6) + 1));
     rings.forEach((R, k) => {
       ctx.strokeStyle = P.accent; ctx.globalAlpha = 0.2 - k * 0.04;
       ctx.lineDashOffset = -t * (6 + k * 2) * (k % 2 ? -1 : 1);
@@ -148,9 +226,10 @@ export class LinkStage {
     // glow beneath "me"
     const me = proj(0, 0, 0);
     if (![me.x, me.y, me.s].every(Number.isFinite)) return;      // zero-size canvas (hidden or resizing)
-    const g = ctx.createRadialGradient(me.x, me.y, 0, me.x, me.y, 300 * me.s);
+    const gr = 300 * me.s * this.zoom;
+    const g = ctx.createRadialGradient(me.x, me.y, 0, me.x, me.y, gr);
     g.addColorStop(0, P.accent + '33'); g.addColorStop(1, P.accent + '00');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(me.x, me.y, 300 * me.s, 0, TAU); ctx.fill();
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(me.x, me.y, gr, 0, TAU); ctx.fill();
 
     // links
     const paths = new Map();
@@ -198,7 +277,7 @@ export class LinkStage {
     // position DOM nodes from the same projection
     const place = (el, pt, base) => {
       if (!el) return;
-      const sc = Math.min(1.12, Math.max(0.74, pt.s * base));
+      const sc = Math.min(1.12, Math.max(0.26, pt.s * base * Math.pow(this.zoom, 0.85)));   // cards shrink as the scene zooms out, so crowded scenes do not overlap
       el.style.transform = `translate3d(${pt.x.toFixed(1)}px,${pt.y.toFixed(1)}px,0) scale(${sc.toFixed(3)})`;
       el.style.zIndex = String(Math.round(pt.y));
     };

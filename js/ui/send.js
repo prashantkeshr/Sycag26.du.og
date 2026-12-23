@@ -229,6 +229,7 @@ function wireDrop() {
 
 export function initSend() {
   stage = new LinkStage(document.getElementById('stage'), document.getElementById('nodes'));
+  if (location.hostname === 'localhost') window.__stage = stage;       // development only: lets tests read the scene
   nodesEl = document.getElementById('nodes'); pairEl = document.getElementById('pair'); panelEl = document.getElementById('panel');
   const me = h('button.node.me', { type: 'button', 'aria-label': 'Connect a device', title: 'Connect a device', onclick: openPairDialog });
   const paintMe = () => { me.innerHTML = `${mark(hub.me.id, hub.me.kind, 78)}<span class="name">You</span><span class="meta">${esc(hub.me.name)}</span>`; };
