@@ -548,3 +548,16 @@ button.member:hover { background: var(--s2); }
 .prog-help p { margin: 0; font-size: var(--fs-s); color: var(--text-2); line-height: 1.45; }
 .prog-help .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (prefers-reduced-motion: reduce) { .prog-steps li.now i { animation: none; } }
+/* Connecting indicator: a small spark that pulses and turns, and a soft shimmer across the words */
+.conn-spark { display: inline-block; flex: none; width: 14px; height: 14px; background: var(--accent); clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); animation: spark 1.6s var(--ease-in-out) infinite; }
+@keyframes spark { 0%, 100% { scale: .72; rotate: 0deg; opacity: .65; } 50% { scale: 1.08; rotate: 90deg; opacity: 1; } }
+.shim { background: linear-gradient(90deg, var(--text-2) 30%, var(--text) 50%, var(--text-2) 70%) 0 0 / 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; animation: shim 1.8s linear infinite; }
+@keyframes shim { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.node .meta { align-items: center; }
+.node .meta .conn-spark { width: 12px; height: 12px; }
+.panel .handle .hs .conn-spark { margin-right: 8px; vertical-align: -1px; }
+.panel .handle .hs b.shim { font-family: var(--font-display); font-size: var(--fs-l); }
+.panel > .conn-card { margin: 12px 14px 0; padding: 14px 16px; border-radius: var(--r-l); background: var(--s2); border: 1px solid var(--line); flex: none; }
+.panel > .conn-card[hidden] { display: none; }
+.conn-card .prog-head b { font-size: var(--fs-m); }
+@media (prefers-reduced-motion: reduce) { .conn-spark, .shim { animation: none; } .shim { -webkit-text-fill-color: var(--text-2); color: var(--text-2); background: none; } }

@@ -111,7 +111,7 @@ setInterval(() => {
     if (hub.linkTo(p.id)?.state === 'connected') { tryingSince.delete(p.id); continue; }
     if (!tryingSince.has(p.id)) { tryingSince.set(p.id, now); continue; }
     if (now - tryingSince.get(p.id) < 15000 || now - (hinted.get(p.id) || 0) < 120000 || document.hidden) continue;
-    if (document.getElementById('pair')?.dataset.mode === 'progress' && !location.hash.replace('#/', '').replace(/^send$/, '')) continue;   // the dashboard card is already saying this
+    if (!location.hash || /^#\/send/.test(location.hash)) continue;       // on the dashboard the Activity panel already says this, so keep the top clean
     hinted.set(p.id, now);
     const android = /Android/i.test(navigator.userAgent);
     toast(android ? `Still connecting to ${nameOfPeer(p.id)}. On Android this is usually the Nearby devices permission.` : `Still connecting to ${nameOfPeer(p.id)}. The network may be blocking a direct connection.`,

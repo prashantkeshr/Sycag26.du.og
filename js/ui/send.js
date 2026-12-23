@@ -9,6 +9,7 @@ import { info, activityMap, totals } from './uistate.js';
 import { saveReceived, saveZip, zippable } from './save.js';
 import { routePill, routeLabel } from './route.js';
 
+let refresh = () => {};
 let stage, nodesEl, pairEl, panelEl, sparkCanvas, speedEl, xferEl, devEl, handleEl, msgSec, msgEl;
 const samples = new Array(60).fill(0);
 
@@ -39,7 +40,7 @@ export function xferRow(rec) {
 function renderPanel() {
   const t = totals();
   speedEl.innerHTML = `<b>${formatBytes(t.rate).replace(' ', '</b><span>')}/s</span>`;
-  if (handleEl) handleEl.querySelector('.hs').innerHTML = t.active ? `<b>${formatRate(t.rate)}</b> <span class="muted">· ${t.active} active</span>` : `<b>${formatRate(t.rate)}</b> <span class="muted">· No transfers running</span>`;
+  if (handleEl) handleEl.querySelector('.hs').innerHTML = progLine ? `<i class="conn-spark"></i><b class="shim">${esc(progLine.title)}</b> <span class="muted">· ${progLine.stuck ? 'tap for help' : progLine.sec + ' s'}</span>` : t.active ? `<b>${formatRate(t.rate)}</b> <span class="muted">· ${t.active} active</span>` : `<b>${formatRate(t.rate)}</b> <span class="muted">· No transfers running</span>`;
   const items = [...xfer.items.values()].sort((a, b) => {
     const live = r => (['active', 'waiting', 'paused'].includes(r.status) ? 1 : 0);
     return live(b) - live(a) || b.createdAt - a.createdAt;
@@ -102,94 +103,84 @@ function renderNodes() {
       nodesEl.append(el); stage.bindNode(p.id, el);
     }
     el.className = `node${live ? '' : ' pending'}${activityMap().has(p.id) ? ' busy' : ''}`;
-    el.innerHTML = `${mark(p.id, p.kind, 64)}<span class="name">${esc(p.name)}</span><span class="meta">${live ? (routePill(p.id) || '<span class="dot on"></span>Connected') : 'Connecting…'}</span>`;
+    el.innerHTML = `${mark(p.id, p.kind, 64)}<span class="name">${esc(p.name)}</span><span class="meta">${live ? (routePill(p.id) || '<span class="dot on"></span>Connected') : '<i class="conn-spark"></i><span class="shim">Connecting…</span>'}</span>`;
   }
   for (const el of [...nodesEl.querySelectorAll('.node[data-id]')]) if (!seen.has(el.dataset.id)) { stage.unbindNode(el.dataset.id); el.remove(); }
   // On a phone the card would sit on top of any device that is still connecting, so it folds away as soon as one appears.
   const narrow = matchMedia('(max-width: 860px)').matches;
   const compact = narrow ? peers.length > 0 : connectedPeers().length > 0;
-  stage.cover = narrow ? (!compact || progOn) : peers.length === 0;     // the progress card sits over the lower stage too, so the scene lifts above it
-  stage.lift = narrow && progOn && peers.length ? 0.4 : undefined;       // with a device on stage, lift only as far as clears the card
+  stage.cover = narrow ? !compact : peers.length === 0;
   stage.setPeers(peers.map(p => ({ id: p.id, state: hub.linkTo(p.id)?.state || 'connecting' })));
   stage.setActivity(activityMap());
-  pairEl.dataset.compact = String(compact && !progOn);
+  pairEl.dataset.compact = String(compact);
 }
 
 function renderPair() {
-  if (pairEl.dataset.mode === 'progress') return;          // the progress card is showing; it hands back to this when it is done
   pairEl.replaceChildren(buildPair());
 }
 
 // ── Connection progress ──
-// From the moment a code is entered or a device appears until it is connected, the card shows where things stand,
-// instead of leaving the old "Connect a device" card on screen while nothing seems to happen.
+// While a device is being connected, the stage only shows it with a small loader. The steps, the timer and the help
+// live in the Activity panel at the bottom, so the top of the dashboard stays clean.
 const pendingSince = new Map(), dismissed = new Set();
-let joinedAt = 0, flashUntil = 0, flashId = null, progOn = false;
+let joinedAt = 0, progOn = false, progLine = null, connEl = null;
 const android = /Android/i.test(navigator.userAgent);
 
 function progressState() {
   const now = Date.now(), peers = hub.peerList;
   for (const p of peers) {
-    if (hub.linkTo(p.id)?.state === 'connected') {
-      if (pendingSince.has(p.id) && !dismissed.has(p.id)) { flashUntil = now + 3000; flashId = p.id; }   // it was being connected a moment ago: show the success
-      pendingSince.delete(p.id);
-    } else if (!pendingSince.has(p.id)) pendingSince.set(p.id, now);
+    if (hub.linkTo(p.id)?.state === 'connected') pendingSince.delete(p.id);
+    else if (!pendingSince.has(p.id)) pendingSince.set(p.id, now);
   }
   for (const id of [...pendingSince.keys()]) if (!hub.peers.has(id)) { pendingSince.delete(id); dismissed.delete(id); }
   const pending = peers.filter(p => pendingSince.has(p.id) && !dismissed.has(p.id) && now - pendingSince.get(p.id) < 90000);
   const joining = !dismissed.has('join') && joinedAt > 0 && now - joinedAt < 90000 && !peers.length;
-  const flash = now < flashUntil && hub.peers.has(flashId);
-  return { on: pending.length > 0 || joining || flash, pending, joining, flash, since: pending.length ? pendingSince.get(pending[0].id) : joinedAt, now };
+  return { on: pending.length > 0 || joining, pending, joining, since: pending.length ? pendingSince.get(pending[0].id) : joinedAt, now };
 }
 
 function buildProgress(st) {
-  const flashing = st.flash && !st.pending.length;
-  const p = flashing ? hub.peers.get(flashId) : st.pending[0];
-  const connected = !!p && hub.linkTo(p.id)?.state === 'connected';
+  const p = st.pending[0];
   const sec = Math.max(0, Math.round((st.now - (st.since || st.now)) / 1000));
   const sv = hub.serverStatus, viaCode = !!p && p.rooms.size > 0 && [...p.rooms].every(c => c === 'qr');
-  const s1 = viaCode ? ['done', 'Paired with a code'] : sv.connected > 0 ? ['done', 'Joined the space'] : ['now', 'Reaching the message servers…'];
-  const s2 = p ? ['done', `Found ${p.name}`] : s1[0] === 'done' ? ['now', 'Looking for the other device…'] : ['todo', 'Looking for the other device'];
-  const s3 = connected ? ['done', 'Connected'] : p ? ['now', `Connecting to ${p.name}…`] : ['todo', 'Connecting'];
-  const title = connected ? `Connected to ${p.name}` : p ? `Connecting to ${p.name}` : 'Looking for devices';
-  const stuck = !connected && p && sec >= 15, lost = !p && sec >= 20, offline = !navigator.onLine && !p;
-  const sig = [s1, s2, s3, title, stuck, lost, offline, connected && routeLabel(p.id)].flat().join('|');
+  const s1 = viaCode ? ['done', 'Paired with a code'] : sv.connected > 0 ? ['done', 'Joined the space'] : ['now', 'Reaching the message servers\u2026'];
+  const s2 = p ? ['done', `Found ${p.name}`] : s1[0] === 'done' ? ['now', 'Looking for the other device\u2026'] : ['todo', 'Looking for the other device'];
+  const s3 = p ? ['now', `Connecting to ${p.name}\u2026`] : ['todo', 'Connecting'];
+  const title = p ? `Connecting to ${p.name}` : 'Looking for devices';
+  const stuck = !!p && sec >= 15, lost = !p && sec >= 20, offline = !navigator.onLine && !p;
+  progLine = { title, sec, stuck: stuck || lost || offline };
+  const sig = [s1, s2, s3, title, stuck, lost, offline].flat().join('|');
   const step = ([k, label]) => h('li.' + k, null, h('i', { html: k === 'done' ? icon('check', 's') : '' }), label);
+  const tryAgain = () => hub.peerList.forEach(x => { if (hub.linkTo(x.id)?.state !== 'connected') hub.retryNow(x.id); });
   const help = stuck ? h('div.prog-help', null,
     h('p', null, android ? 'Still connecting. On Android, Chrome needs the Nearby devices permission to reach other devices on the same Wi-Fi.' : 'Still connecting. The network may be blocking a direct connection.'),
     h('div.actions', null,
       android ? h('button.btn.sm.primary', { onclick: () => import('./netcheck.js').then(m => m.openNearbyGuide()), html: `${icon('smartphone', 's')}Allow Nearby devices` }) : null,
-      h('button.btn.sm' + (android ? '' : '.primary'), { onclick: () => hub.peerList.forEach(x => { if (hub.linkTo(x.id)?.state !== 'connected') hub.retryNow(x.id); }), html: `${icon('refresh-cw', 's')}Try again` }),
+      h('button.btn.sm' + (android ? '' : '.primary'), { onclick: tryAgain, html: `${icon('refresh-cw', 's')}Try again` }),
       h('button.btn.sm', { onclick: () => import('./netcheck.js').then(m => m.openConnectionCheck()), html: `${icon('wifi', 's')}Check connection` })))
     : (lost || offline) ? h('div.prog-help', null,
       h('p', null, offline ? 'You are offline. Use No internet to pair over the same Wi-Fi.' : 'No device has answered yet. Make sure the other device has Dhurta Sync open and is online.'),
       h('div.actions', null,
         offline ? h('button.btn.sm.primary', { onclick: () => import('./qrpair.js').then(m => m.openQrPair()), html: `${icon('wifi-off', 's')}No internet` }) : null,
-        h('button.btn.sm', { onclick: () => { dismissed.add('join'); joinedAt = 0; syncPair(); renderNodes(); }, html: `${icon('qr-code', 's')}Show my code` })))
+        h('button.btn.sm', { onclick: () => { dismissed.add('join'); joinedAt = 0; refresh(); }, html: 'Hide' })))
     : null;
-  const route = connected ? (routePill(p.id) || '<span class="muted">Checking the route…</span>') : p ? '<span class="muted">Trying your local network first, then the internet.</span>' : '';
-  const el = h('div.prog', { dataset: { sig } },
-    h('div.prog-head', null, h('b', null, title), h('span.prog-time', null, connected ? '' : `${sec} s`),
-      !connected ? h('button.iconbtn', { 'aria-label': 'Hide progress', onclick: () => { for (const x of st.pending) dismissed.add(x.id); dismissed.add('join'); syncPair(); renderNodes(); }, html: icon('x', 's') }) : null),
+  return h('div.prog', { dataset: { sig } },
+    h('div.prog-head', null, h('i.conn-spark'), h('b', null, title), h('span.prog-time', null, `${sec} s`),
+      h('button.iconbtn', { 'aria-label': 'Hide progress', onclick: () => { for (const x of st.pending) dismissed.add(x.id); dismissed.add('join'); refresh(); }, html: icon('x', 's') })),
     h('ol.prog-steps', null, step(s1), step(s2), step(s3)),
-    route ? h('div.prog-route', { html: route }) : null,
+    p ? h('div.prog-route', null, h('span.muted', null, 'Trying your local network first, then the internet.')) : null,
     help);
-  return el;
 }
 
-// Shows the progress card while a connection is being made and the normal pairing card the rest of the time.
+// Fills the connection section of the Activity panel while a connection is being made, and hides it the rest of the time.
 function syncPair() {
   const st = progressState();
   progOn = st.on;
-  if (st.on) {
-    const next = buildProgress(st), cur = pairEl.firstElementChild;
-    if (pairEl.dataset.mode === 'progress' && cur?.dataset.sig === next.dataset.sig) cur.querySelector('.prog-time').textContent = next.querySelector('.prog-time').textContent;
-    else pairEl.replaceChildren(next);
-    pairEl.dataset.mode = 'progress';
-  } else if (pairEl.dataset.mode === 'progress') {
-    pairEl.dataset.mode = 'pair';
-    renderPair();
-  }
+  if (!connEl) return;
+  connEl.hidden = !st.on;
+  if (!st.on) { progLine = null; return; }
+  const next = buildProgress(st), cur = connEl.firstElementChild;
+  if (cur?.dataset.sig === next.dataset.sig) cur.querySelector('.prog-time').textContent = next.querySelector('.prog-time').textContent;
+  else connEl.replaceChildren(next);
 }
 
 // ── Drag & drop (files and whole folders) ──
@@ -247,7 +238,9 @@ export function initSend() {
   speedEl = h('div.speed'); sparkCanvas = h('canvas.spark');
   xferEl = h('div'); devEl = h('div.dev-list');
   msgEl = h('div.msg-list'); msgSec = h('section.msg-card', { hidden: '' }, h('h3', null, 'Messages', h('a.btn.ghost.sm', { href: '#/chat' }, 'All chats')), msgEl);
+  connEl = h('section.conn-card', { hidden: '' });
   panelEl.append(handleEl,
+    connEl,
     msgSec,
     h('section', null, h('h3', null, 'Throughput'), speedEl, sparkCanvas),
     h('section.grow', null, h('div.scroll', null,
@@ -265,18 +258,14 @@ export function initSend() {
     if (b.dataset.act === 'zip') saveZip(rec).then(renderPanel);
   });
 
-  const refresh = () => { syncPair(); renderNodes(); renderPanel(); };
+  refresh = () => { syncPair(); renderNodes(); renderPanel(); };
   for (const e of ['peer:add', 'peer:update', 'peer:remove', 'link:state']) hub.on(e, refresh);
   hub.on('link:state', (id, s) => {
     if (s !== 'connected') return;
     hub.linkTo(id)?.connectionKind().then(k => { info(id).path = k; refresh(); });
   });
   bus.on('joining', () => { joinedAt = Date.now(); dismissed.delete('join'); refresh(); });
-  setInterval(() => {
-    if (!progOn && pairEl.dataset.mode !== 'progress') return;
-    const before = progOn; syncPair();
-    if (before !== progOn) renderNodes();             // the card stepped aside: let the stage settle
-  }, 1000);
+  setInterval(() => { if (progOn) { syncPair(); renderPanel(); } }, 1000);
   let lastPanel = 0;
   xfer.on('update', r => { const n = performance.now(); if (n - lastPanel > 200 || r?.status !== 'active') { lastPanel = n; renderPanel(); stage.setActivity(activityMap()); } });
   xfer.on('done', () => { renderPanel(); renderNodes(); });
