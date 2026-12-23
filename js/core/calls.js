@@ -10,6 +10,7 @@ export class CallManager extends Emitter {
     super();
     this.hub = hub;
     this.call = null;
+    this.outputId = '';                  // chosen speaker / headset (applied by the call screen)
     hub.on('link:ctl', (id, m) => this._onCtl(id, m));
     hub.on('link:track', (id, e) => this._onTrack(id, e));
     hub.on('link:state', (id, state) => { if (this.call?.peer === id && state === 'closed') this.end('lost'); });
@@ -17,6 +18,31 @@ export class CallManager extends Emitter {
   }
 
   get active() { return this.call; }
+  get canShareScreen() { return !!navigator.mediaDevices?.getDisplayMedia; }
+  get canPickOutput() { return typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype; }
+
+  // Microphones and speakers, for the audio menu. Names only appear once the browser has allowed the microphone, which a call already did.
+  async audioDevices() {
+    try {
+      const list = await navigator.mediaDevices.enumerateDevices();
+      return { inputs: list.filter(d => d.kind === 'audioinput'), outputs: list.filter(d => d.kind === 'audiooutput') };
+    } catch { return { inputs: [], outputs: [] }; }
+  }
+  setOutput(id) { this.outputId = id; if (this.call) this.emit('update', this.call); }
+  async setInput(deviceId) {
+    const c = this.call; if (!c?.local) return;
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: deviceId }, echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+      if (this.call !== c) { s.getTracks().forEach(t => t.stop()); return; }
+      const next = s.getAudioTracks()[0], old = c.local.getAudioTracks()[0];
+      next.enabled = !c.muted;
+      const sender = this.hub.linkTo(c.peer)?.pc.getSenders().find(x => x.track && x.track === old);
+      if (sender) await sender.replaceTrack(next);
+      if (old) { c.local.removeTrack(old); old.stop(); }
+      c.local.addTrack(next); c.inputId = deviceId;
+      this.emit('update', c);
+    } catch { this.emit('error', 'Could not switch to that microphone.'); }
+  }
 
   async start(peer, video) {
     if (this.call) return false;
@@ -78,6 +104,7 @@ export class CallManager extends Emitter {
     try {
       const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false });
       const track = s.getVideoTracks()[0];
+      track.contentHint = 'detail';          // keep text sharp rather than smooth motion
       c.screen = s;
       c.screenSender = this.hub.linkTo(c.peer).pc.addTrack(track, s);
       this.hub.sendCtl(c.peer, { t: 'call-screen', id: c.id, stream: s.id });
@@ -143,7 +170,15 @@ export class CallManager extends Emitter {
         if (c && c.id === m.id) { c.video = true; this.emit('update', c); }
         break;
       case 'call-screen':
-        if (c && c.id === m.id) { c.screenStreamId = m.stream; if (!m.stream) c.remoteScreen = null; this.emit('update', c); }
+        if (c && c.id === m.id) {
+          c.screenStreamId = m.stream;
+          if (!m.stream) c.remoteScreen = null;
+          else {                                          // the screen's video may have arrived before this message: sort the streams out now
+            const sc = c.streams?.get(m.stream);
+            if (sc) { c.remoteScreen = sc; if (c.remote === sc) c.remote = [...c.streams.values()].find(x => x !== sc) || null; }
+          }
+          this.emit('update', c);
+        }
         break;
     }
   }
@@ -151,8 +186,10 @@ export class CallManager extends Emitter {
   _onTrack(id, e) {
     const c = this.call; if (!c || c.peer !== id) return;
     const stream = e.streams[0] || new MediaStream([e.track]);
+    (c.streams ||= new Map()).set(stream.id, stream);
     if (c.screenStreamId && stream.id === c.screenStreamId) c.remoteScreen = stream;
-    else c.remote = stream;
+    else if (!c.remote || c.remote.id === stream.id) c.remote = stream;
+    else c.remoteScreen = stream;                         // a second, different stream is the shared screen, even if its announcement is still on the way
     if (c.status !== 'active') { c.status = 'active'; c.startedAt = Date.now(); }
     e.track.addEventListener('ended', () => this.emit('update', c));
     stream.addEventListener?.('removetrack', () => this.emit('update', c));
