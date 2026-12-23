@@ -1,9 +1,10 @@
-import { hub, xfer, settings, spaces } from '../app.js';
+import { hub, xfer, settings, spaces, bus } from '../app.js';
 import { shareLink, formatCode, parseCode } from '../core/crypto.js';
 import { formatBytes } from '../core/util.js';
 import { trust } from '../core/trust.js';
 import { h, icon, esc, dialog, toast, copyText, fileIcon } from './dom.js';
 import { mark } from './marks.js';
+import { routeLabel } from './route.js';
 
 export const connectedPeers = () => hub.peerList.filter(p => hub.linkTo(p.id)?.state === 'connected');
 export const pathLabel = k => ({ lan: 'Same network', direct: 'Direct', relay: 'Relayed' })[k] || '';
@@ -16,6 +17,7 @@ export function qrSvg(text, level = 'M') {
 
 export async function joinWithCode(code, name = 'My devices') {
   if (spaces.find(code)) { toast('You are already in this space', { ico: 'info' }); return; }
+  bus.emit('joining', code);                   // the dashboard shows progress at once, before the codes are even derived
   await spaces.add(code, name);
   toast(`Joined ${formatCode(code)}. Looking for devices…`, { ico: 'link' });
 }
@@ -168,7 +170,7 @@ export function openPeerSheet(peerId, ui) {
         h('h3', null, p.name),
         h('div.muted', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:var(--fs-s)' },
           h('span.dot' + (live ? '.on' : '.warn')), live ? 'Connected' : 'Connecting…',
-          info.path && h('span.badge', null, pathLabel(info.path)),
+          routeLabel(p.id) && h('span.badge', null, routeLabel(p.id)),
           link?.rtt != null && h('span.badge', null, `${link.rtt} ms`)),
       ),
     ),

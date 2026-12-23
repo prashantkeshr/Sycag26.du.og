@@ -111,7 +111,7 @@ export class LinkStage {
     this.yaw += (this.tYaw + Math.sin(t / 9) * 0.035 - this.yaw) * 0.06;
     this.pitch += (this.tPitch - this.pitch) * 0.06;
     // while the pairing card is showing (no connected device) it covers the lower stage, so lift the scene above it
-    this.cy += ((this.cover === false ? 0.5 : (w < 700 ? 0.23 : 0.3)) - this.cy) * 0.08;
+    this.cy += ((this.lift ?? (this.cover === false ? 0.5 : (w < 700 ? 0.23 : 0.3))) - this.cy) * 0.08;
     ctx.clearRect(0, 0, w, h);
     const pos = this.layout(w);
     const proj = (x, y, z) => this.project(x, y, z, w, h);

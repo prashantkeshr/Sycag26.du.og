@@ -3,6 +3,7 @@ import { store } from '../store.js';
 import { trust } from '../core/trust.js';
 import { formatCode, shareLink } from '../core/crypto.js';
 import { h, icon, esc, dialog, toast, copyText } from './dom.js';
+import { routeLabel } from './route.js';
 import { mark } from './marks.js';
 
 // A conversation exists once there is any message or transfer with that device.
@@ -48,7 +49,7 @@ export function mount(root) {
     if (online.length) for (const p of online) {
       const l = hub.linkTo(p.id);
       list.append(h('button.member', { onclick: () => openDevice(p.id, () => openPeerSheet(p.id, {})), html:
-        `${mark(p.id, p.kind, 40)}<span class="grow-t"><b>${esc(p.name)}</b>${trust.check(p.id, l) === 'ok' ? `<span class="tbadge" title="Trusted device">${icon('shield-check', 's')}</span>` : trust.check(p.id, l) === 'changed' ? `<span class="tbadge warn" title="Identity changed">${icon('circle-alert', 's')}</span>` : ''}<small>${esc(l?.state === 'connected' ? 'Connected · ' + (pathLabel(l.connectionKind?.()) || 'Secure') : 'Connecting…')}</small></span><span class="dot ${l?.state === 'connected' ? 'on' : ''}"></span>` }));
+        `${mark(p.id, p.kind, 40)}<span class="grow-t"><b>${esc(p.name)}</b>${trust.check(p.id, l) === 'ok' ? `<span class="tbadge" title="Trusted device">${icon('shield-check', 's')}</span>` : trust.check(p.id, l) === 'changed' ? `<span class="tbadge warn" title="Identity changed">${icon('circle-alert', 's')}</span>` : ''}<small>${esc(l?.state === 'connected' ? 'Connected · ' + (routeLabel(p.id) || 'Secure') : 'Connecting…')}</small></span><span class="dot ${l?.state === 'connected' ? 'on' : ''}"></span>` }));
     }
     else list.append(h('div.muted.pad', null, status ? 'No other devices are here right now.' : 'Reaching the network…'));
     card.append(list);

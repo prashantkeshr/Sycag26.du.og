@@ -65,9 +65,11 @@ async function route() {
 async function handleJoin() {
   const code = codeFromLocation();
   history.replaceState(null, '', location.pathname + location.search + '#/send');
-  if (code) await joinWithCode(code);
-  else toast('That link has an invalid code', { ico: 'circle-alert' });
-  route();
+  route();                                              // the dashboard comes up now; joining happens behind it
+  if (!code) { toast('That link has an invalid code', { ico: 'circle-alert' }); return; }
+  bus.emit('joining', code);
+  await ready;                                          // identity and saved spaces first, so the link is not lost on a slow phone
+  await joinWithCode(code);
 }
 
 // ── Top bar ──
@@ -109,6 +111,7 @@ setInterval(() => {
     if (hub.linkTo(p.id)?.state === 'connected') { tryingSince.delete(p.id); continue; }
     if (!tryingSince.has(p.id)) { tryingSince.set(p.id, now); continue; }
     if (now - tryingSince.get(p.id) < 15000 || now - (hinted.get(p.id) || 0) < 120000 || document.hidden) continue;
+    if (document.getElementById('pair')?.dataset.mode === 'progress' && !location.hash.replace('#/', '').replace(/^send$/, '')) continue;   // the dashboard card is already saying this
     hinted.set(p.id, now);
     const android = /Android/i.test(navigator.userAgent);
     toast(android ? `Still connecting to ${nameOfPeer(p.id)}. On Android this is usually the Nearby devices permission.` : `Still connecting to ${nameOfPeer(p.id)}. The network may be blocking a direct connection.`,
@@ -207,12 +210,14 @@ setInterval(async () => {
 }, 2000);
 
 addEventListener('hashchange', route);
+// The dashboard appears straight away. Making the device certificate and deriving the space keys is slow on a phone,
+// so it runs behind the screen instead of in front of it.
+var ready = (async () => { await hub.initIdentity(); await bootSpaces(); })();
 (async () => {
   renderTop(); paintStrip();
-  await sweepStaleDownloads();
-  await hub.initIdentity();
-  await bootSpaces();
   route();
+  sweepStaleDownloads().catch(() => {});
+  await ready;
   renderTop();
 })();
 
