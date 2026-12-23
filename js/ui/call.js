@@ -41,16 +41,26 @@ export function initCalls() {
     });
   }
 
+  // The sound menu closes when you tap anywhere else, shortly after you pick something, or on its own after a few idle seconds.
+  let menuTimer = 0;
+  const armMenu = () => { clearTimeout(menuTimer); menuTimer = setTimeout(closeMenu, 5000); };
+  function closeMenu() { clearTimeout(menuTimer); if (!menuOpen) return; menuOpen = false; render(); }
   async function toggleMenu() {
-    menuOpen = !menuOpen;
-    if (menuOpen) devices = await calls.audioDevices();
-    render();
+    if (menuOpen) { closeMenu(); return; }
+    menuOpen = true; devices = await calls.audioDevices();
+    armMenu(); render();
   }
+  document.addEventListener('pointerdown', e => {
+    if (!menuOpen) return;
+    if (e.target.closest?.('.call-menu')) { armMenu(); return; }
+    if (e.target.closest?.('[aria-label="Sound and microphone"]')) return;   // that button toggles it itself
+    closeMenu();
+  }, true);
   navigator.mediaDevices?.addEventListener?.('devicechange', async () => { if (menuOpen) { devices = await calls.audioDevices(); render(); } });
 
   function audioMenu() {
     const c = calls.active;
-    const row = (d, on, fn) => h('button.call-opt', { role: 'menuitemradio', 'aria-checked': String(on), onclick: fn, html: `<span>${esc(d.label || 'Default device')}</span>${on ? icon('check', 's') : ''}` });
+    const row = (d, on, fn) => h('button.call-opt', { role: 'menuitemradio', 'aria-checked': String(on), onclick: () => { fn(); clearTimeout(menuTimer); menuTimer = setTimeout(closeMenu, 700); }, html: `<span>${esc(d.label || 'Default device')}</span>${on ? icon('check', 's') : ''}` });
     const outId = calls.outputId || audioEl.sinkId || 'default';
     const outs = devices.outputs.length ? devices.outputs.map(d => row(d, d.deviceId === outId || (outId === 'default' && d.deviceId === 'default'), () => { calls.setOutput(d.deviceId); })) : [];
     const insId = c?.inputId || c?.local?.getAudioTracks()[0]?.getSettings?.().deviceId;
@@ -68,7 +78,7 @@ export function initCalls() {
 
   function render() {
     const c = calls.active;
-    if (!c) { root?.remove(); root = null; setTone(''); wasActive = false; menuOpen = false; fitMode = 'auto'; audioEl.srcObject = null; clearInterval(tick); document.body.classList.remove('in-call'); return; }
+    if (!c) { root?.remove(); root = null; setTone(''); wasActive = false; menuOpen = false; clearTimeout(menuTimer); fitMode = 'auto'; audioEl.srcObject = null; clearInterval(tick); document.body.classList.remove('in-call'); return; }
     document.body.classList.add('in-call');
     if (!root) { root = h('section.call', { role: 'dialog', 'aria-label': 'Call' }); layer.append(root); }
     const name = nameOf(c.peer);
