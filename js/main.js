@@ -1,4 +1,5 @@
-import { hub, xfer, chat, clip, settings, spaces, bus, apply, bootSpaces, known } from './app.js';
+import { hub, xfer, chat, clip, settings, spaces, bus, apply, bootSpaces, known, pwa } from './app.js';
+import { ls } from './core/util.js';
 import { LinkStrip, refreshPalette } from './ui/fields.js';
 import { installSprite, icon, esc, h, toast, copyText } from './ui/dom.js';
 import { mark } from './ui/marks.js';
@@ -145,7 +146,7 @@ xfer.on('incoming', rec => {
   attention('Incoming files', `${nameOfPeer(rec.peer)} wants to send ${rec.files.length} file(s)`);
   if (mode === 'always' || (mode === 'paired' && paired)) {
     xfer.accept(rec.x);
-    if (!inChat) toast(`${nameOfPeer(rec.peer)} is sending ${fileLabel(rec.files)}`, { ico: 'download', action: { label: 'Open', fn: () => openChat(rec.peer) } });
+    if (!inChat) toast(`${nameOfPeer(rec.peer)} is sending ${fileLabel(rec.files)}`, { ico: 'arrow-down', action: { label: 'Open', fn: () => openChat(rec.peer) } });
     return;
   }
   sounds.incoming();
@@ -256,5 +257,20 @@ if (new URLSearchParams(location.search).has('share')) {
 
 // Offline shell and share target. Skipped on localhost unless ?sw is in the URL, so development edits are not masked by a cache.
 if ('serviceWorker' in navigator && (!['localhost', '127.0.0.1'].includes(location.hostname) || location.search.includes('sw'))) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    addEventListener('focus', () => reg.update().catch(() => {}));                // look for a new version whenever the app comes back to the front
+  }).catch(() => {});
+  // A new version has taken over from the old one: say so, because the screen the person is looking at is still the old code.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;
+    toast('A new version of Dhurta Sync is ready.', { ico: 'refresh-cw', ms: 60000, action: { label: 'Reload', fn: () => location.reload() } });
+  });
 }
+
+// After the first connection, offer to install the app once, if the browser allows it.
+hub.on('link:state', (id, s) => {
+  if (s !== 'connected' || ls.get('installNudged') || pwa.installed || !pwa.deferred) return;
+  ls.set('installNudged', 1);
+  setTimeout(() => toast('Install Dhurta Sync for one-tap access and calls in the background.', { ico: 'download', ms: 12000, action: { label: 'Install', fn: () => pwa.deferred?.prompt() } }), 4000);
+});

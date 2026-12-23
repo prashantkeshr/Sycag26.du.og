@@ -30,11 +30,11 @@ function fit(canvas) {
 }
 
 class Loop {
-  constructor(draw) { this.draw = draw; this.raf = 0; this.t0 = performance.now(); this.visible = true; }
+  constructor(draw) { this.draw = draw; this.raf = 0; this.t0 = performance.now(); this.visible = true; this.fps = 60; this.last = 0; this.boostUntil = 0; }
   start() {
     cancelAnimationFrame(this.raf);
     const tick = now => {
-      if (this.visible && !document.hidden) this.draw((now - this.t0) / 1000);
+      if (this.visible && !document.hidden && now - this.last >= 1000 / (now < this.boostUntil ? 60 : this.fps) - 4) { this.last = now; this.draw((now - this.t0) / 1000); }
       this.raf = requestAnimationFrame(tick);
     };
     this.raf = requestAnimationFrame(tick);
@@ -79,6 +79,7 @@ export class LinkStage {
   unbindNode(id) { this.nodeEls.delete(id); }
   setPeers(list) {
     this.peers = list;
+    this.loop.fps = this.activity.size ? 60 : list.length ? 40 : 30;
     if (this.ctl) this.ctl.hidden = list.length === 0;
     if (reducedMotion()) this.loop.once();
   }
@@ -91,14 +92,14 @@ export class LinkStage {
       const dx = cx - r.left - w / 2 - this.tPanX, dy = cy - r.top - h * this.cy - this.tPanY;
       this.tPanX += dx * (1 - k); this.tPanY += dy * (1 - k);
     } else { this.tPanX *= k; this.tPanY *= k; }
-    this.tZoom = z; this.manual = true; this.redraw();
+    this.tZoom = z; this.manual = true; this.loop.boostUntil = performance.now() + 1500; this.redraw();
   }
   panBy(dx, dy) {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     this.tPanX = Math.max(-w, Math.min(w, this.tPanX + dx)); this.tPanY = Math.max(-h, Math.min(h, this.tPanY + dy));
-    this.manual = true; this.redraw();
+    this.manual = true; this.loop.boostUntil = performance.now() + 1500; this.redraw();
   }
-  fitAll() { this.manual = false; this.tPanX = 0; this.tPanY = 0; this.redraw(); }
+  fitAll() { this.manual = false; this.tPanX = 0; this.tPanY = 0; this.loop.boostUntil = performance.now() + 1500; this.redraw(); }
 
   _zoomUi(wrap) {
     const btn = (label, text, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'zbtn'; b.setAttribute('aria-label', label); b.title = label; b.textContent = text; b.addEventListener('click', fn); return b; };
@@ -151,7 +152,7 @@ export class LinkStage {
     }
     return Math.max(0.42, Math.min(1, k));
   }
-  setActivity(map) { this.activity = map; }
+  setActivity(map) { this.activity = map; this.loop.fps = map.size ? 60 : this.peers.length ? 40 : 30; }      // a calm scene does not need 60 frames a second; saves battery
   redraw() { if (reducedMotion()) this.loop.once(); }
 
   // Horizontal stretch of an orbit, limited so outer orbits still fit the stage width.

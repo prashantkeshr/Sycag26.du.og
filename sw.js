@@ -56,6 +56,9 @@ const SHELL = [
   './js/ui/notify.js',
   './js/ui/netcheck.js',
   './js/ui/route.js',
+  './fonts/sora.woff2',
+  './fonts/hanken-grotesk.woff2',
+  './fonts/jetbrains-mono.woff2',
   './js/ui/uistate.js',
   './vendor/mqtt.min.js',
   './vendor/qrcode.js'

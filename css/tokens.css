@@ -1,4 +1,7 @@
-@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Sora:wght@500;600;700&display=swap');
+/* Fonts are served from this site, so visiting never contacts another company. Sora, Hanken Grotesk and JetBrains Mono: SIL Open Font License 1.1. */
+@font-face { font-family: 'Sora'; font-weight: 500 700; font-style: normal; font-display: swap; src: url('../fonts/sora.woff2') format('woff2'); }
+@font-face { font-family: 'Hanken Grotesk'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('../fonts/hanken-grotesk.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 500 600; font-style: normal; font-display: swap; src: url('../fonts/jetbrains-mono.woff2') format('woff2'); }
 
 :root {
   --font-display: 'Sora', system-ui, sans-serif;
