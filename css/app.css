@@ -445,3 +445,11 @@ button.member:hover { background: var(--s2); }
 .call-opt[aria-checked='true'] { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .call-opt .ico { width: 18px; height: 18px; color: var(--accent); flex: none; }
 .call-actions { flex-wrap: wrap; }
+.call-main.mirror { transform: scaleX(-1); }
+.call-thumbs { position: absolute; right: 16px; bottom: 112px; z-index: 3; display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+.call-thumb { position: relative; padding: 0; width: clamp(96px, 20vw, 180px); border-radius: 14px; overflow: hidden; border: 1px solid var(--line-2); background: #000; box-shadow: 0 10px 40px rgba(0,0,0,.45); cursor: pointer; }
+.call-thumb:hover { border-color: var(--accent); }
+.call-thumb video { display: block; width: 100%; height: auto; max-height: 22vh; object-fit: cover; }
+.call-thumb.mirror video { transform: scaleX(-1); }
+.call-thumb span { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; padding: 2px 7px; border-radius: 8px; background: #000a; color: #fff; }
+@media (max-width: 640px) { .call-thumbs { right: 12px; bottom: 104px; } }
