@@ -210,12 +210,13 @@ export class PeerLink extends Emitter {
   // What this link knows about the connection attempt: which kinds of address each side offered and where it is stuck.
   async diagnose() {
     const count = sdp => {
-      const seen = new Set(), o = { host: 0, hostMdns: 0, srflx: 0, relay: 0, prflx: 0 };
+      const seen = new Set(), o = { host: 0, hostMdns: 0, srflx: 0, relay: 0, prflx: 0 }, pub = [], loc = [];
       for (const m of (sdp || '').matchAll(/^a=candidate:\S+ \d+ \w+ \d+ (\S+) (\d+) typ (\w+)/gm)) {
         const key = m[1] + ':' + m[2]; if (seen.has(key)) continue; seen.add(key);
-        if (m[3] === 'host') o[m[1].endsWith('.local') ? 'hostMdns' : 'host']++; else if (m[3] in o) o[m[3]]++;
+        if (m[3] === 'host') { o[m[1].endsWith('.local') ? 'hostMdns' : 'host']++; if (!m[1].endsWith('.local')) loc.push(m[1]); }
+        else if (m[3] in o) { o[m[3]]++; if (m[3] === 'srflx') pub.push(m[1]); }
       }
-      return o;
+      return { ...o, pub, loc };
     };
     const pc = this.pc;
     return {

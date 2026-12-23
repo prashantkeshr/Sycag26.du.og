@@ -57,9 +57,12 @@ function judgeLink(d) {
   const rAny = r.host + r.hostMdns + r.srflx + r.relay, lAny = l.host + l.hostMdns + l.srflx + l.relay;
   if (!rAny) return { level: 'bad', text: 'The other device has not shared any network address. It may be blocking WebRTC or have the browser in a restricted mode.' };
   if (!lAny) return { level: 'bad', text: 'This device found no network address to offer. WebRTC may be blocked here.' };
-  if (d.errors.length) return { level: 'warn', text: `A server could not be reached (${d.errors[0].url || 'unknown'}). Direct connections may still work, but check your relay settings.` };
-  if (!l.relay && !r.relay) return { level: 'bad', text: `Both devices found each other's addresses but cannot reach them after ${sec} s. The network is blocking direct connections between them. A relay server, or the Chrome setting in the network section above, fixes this.` };
-  return { level: 'warn', text: `Trying through the relay. This can take up to ${Math.max(5, 30 - sec)} more seconds.` };
+  if (sec < 12) return { level: 'warn', text: 'Both devices have shared their addresses and are trying them now. This usually takes a few seconds.' };
+  if (l.relay || r.relay) return { level: 'warn', text: 'Trying through the relay. This can take up to 30 seconds.' };
+  const sameNet = l.pub.some(a => r.pub.includes(a));            // the same public address on both sides means the same router or dongle
+  const theirs = r.loc[0] ? ` Their local address is ${r.loc[0]}. Yours should start with the same first three numbers (for example 192.168.1).` : '';
+  if (sameNet) return { level: 'bad', text: `Both devices are on the same network (same public address) but still cannot reach each other after ${sec} s. The router or dongle is most likely isolating its devices from one another. Turn off “AP isolation” or “client isolation” in its settings, or use your phone's hotspot for both devices, or add a relay server.${theirs}` };
+  return { level: 'bad', text: `The devices are on different networks and cannot reach each other directly after ${sec} s. Put both on the same Wi-Fi, or add a relay server in Settings to connect across networks.` };
 }
 
 export function openConnectionCheck() {
@@ -73,7 +76,8 @@ export function openConnectionCheck() {
     const sv = hub.serverStatus;
     const lines = [`Dhurta Sync connection check`, `Message servers: ${sv.connected}/${sv.total}`];
     if (net) lines.push(`Network: host ${net.host}, host(.local) ${net.hostMdns}, public ${net.srflx}, relay ${net.relay}, relay set ${net.hasTurn}`);
-    for (const x of devices) lines.push(`${x.name}: ${x.state}, ICE ${x.ice}, local ${JSON.stringify(x.local)}, remote ${JSON.stringify(x.remote)}${x.path ? ', path ' + x.path : ''}`);
+    const kinds = o => o ? JSON.stringify({ host: o.host, hostMdns: o.hostMdns, srflx: o.srflx, relay: o.relay }) : '-';   // counts only: no addresses in a report you may share
+    for (const x of devices) lines.push(`${x.name}: ${x.state}, ICE ${x.ice || '-'}, waited ${Math.round((x.ageMs || 0) / 1000)} s, local ${kinds(x.local)}, remote ${kinds(x.remote)}, same public address ${x.local && x.remote ? x.local.pub.some(a => x.remote.pub.includes(a)) : '-'}${x.path ? ', path ' + x.path : ''}`);
     return lines.join('\n');
   };
 
