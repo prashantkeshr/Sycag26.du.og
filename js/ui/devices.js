@@ -1,8 +1,21 @@
-import { hub, spaces, known, bus } from '../app.js';
+import { hub, spaces, known, bus, xfer, chat } from '../app.js';
+import { store } from '../store.js';
 import { trust } from '../core/trust.js';
 import { formatCode, shareLink } from '../core/crypto.js';
 import { h, icon, esc, dialog, toast, copyText } from './dom.js';
 import { mark } from './marks.js';
+
+// A conversation exists once there is any message or transfer with that device.
+async function hasConversation(id) {
+  if ([...xfer.items.values()].some(r => r.peer === id)) return true;
+  if ((await chat.history(id)).length) return true;
+  return (await store.all('history')).some(r => r.peer === id);
+}
+// Tapping a device goes straight to its chat when there is one; otherwise it opens the device sheet.
+async function openDevice(id, sheet) {
+  if (await hasConversation(id)) location.hash = `#/chat/${id}`;
+  else sheet();
+}
 import { qrSvg, openPairDialog, pathLabel, openPeerSheet } from './dialogs.js';
 
 export function mount(root) {
@@ -34,7 +47,7 @@ export function mount(root) {
     const list = h('div.member-list');
     if (online.length) for (const p of online) {
       const l = hub.linkTo(p.id);
-      list.append(h('button.member', { onclick: () => openPeerSheet(p.id, {}), html:
+      list.append(h('button.member', { onclick: () => openDevice(p.id, () => openPeerSheet(p.id, {})), html:
         `${mark(p.id, p.kind, 40)}<span class="grow-t"><b>${esc(p.name)}</b>${trust.check(p.id, l) === 'ok' ? `<span class="tbadge" title="Trusted device">${icon('shield-check', 's')}</span>` : trust.check(p.id, l) === 'changed' ? `<span class="tbadge warn" title="Identity changed">${icon('circle-alert', 's')}</span>` : ''}<small>${esc(l?.state === 'connected' ? 'Connected · ' + (pathLabel(l.connectionKind?.()) || 'Secure') : 'Connecting…')}</small></span><span class="dot ${l?.state === 'connected' ? 'on' : ''}"></span>` }));
     }
     else list.append(h('div.muted.pad', null, status ? 'No other devices are here right now.' : 'Reaching the network…'));
@@ -73,9 +86,9 @@ export function mount(root) {
     if (past.length) {
       page.append(h('h2.section-title', null, 'Seen before'));
       const list = h('div.card.member-list');
-      for (const k of past) list.append(h('div.member', { html:
+      for (const k of past) list.append(h('div.member', { style: 'cursor:pointer', onclick: async () => { if (await hasConversation(k.id)) location.hash = `#/chat/${k.id}`; }, html:
         `${mark(k.id, k.kind, 40)}<span class="grow-t"><b>${esc(k.name)}</b><small>Offline · last seen ${new Date(k.seen).toLocaleDateString()}</small></span>` },
-        h('button.btn.sm.ghost.icon', { 'aria-label': 'Forget device', onclick: () => known.forget(k.id), html: icon('x', 's') })));
+        h('button.btn.sm.ghost.icon', { 'aria-label': 'Forget device', onclick: e => { e.stopPropagation(); known.forget(k.id); }, html: icon('x', 's') })));
       page.append(list);
     }
   }

@@ -41,9 +41,9 @@ export function initCalls() {
     });
   }
 
-  // The sound menu closes when you tap anywhere else, shortly after you pick something, or on its own after one idle second.
+  // The sound menu closes when you tap anywhere else, shortly after you pick something, or on its own after four idle seconds.
   let menuTimer = 0;
-  const armMenu = () => { clearTimeout(menuTimer); menuTimer = setTimeout(closeMenu, 1000); };
+  const armMenu = () => { clearTimeout(menuTimer); menuTimer = setTimeout(closeMenu, 4000); };
   function closeMenu() { clearTimeout(menuTimer); if (!menuOpen) return; menuOpen = false; render(); }
   async function toggleMenu() {
     if (menuOpen) { closeMenu(); return; }
