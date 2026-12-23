@@ -290,6 +290,32 @@ export class Hub extends Emitter {
     if (this.peers.has(m.f)) this._ensureLink(m.f);
   }
 
+  // For the connection check: where each link is stuck.
+  async diagnose() {
+    const out = [];
+    for (const [id, link] of this.links) {
+      const p = this.peers.get(id);
+      out.push({ id, name: p?.name || 'Device', qr: !!p && [...p.rooms].every(c => c === 'qr'), ...(await link.diagnose()) });
+    }
+    for (const p of this.peers.values()) {          // devices between attempts still need to be explained
+      if (!this.links.has(p.id)) out.push({ id: p.id, name: p.name || 'Device', qr: false, state: 'waiting', noLink: true, ageMs: 0 });
+    }
+    return out;
+  }
+
+  // Starts a fresh attempt right away instead of waiting for the next automatic retry.
+  retryNow(id) {
+    const link = this.links.get(id);
+    this._retry.delete(id);
+    if (link) this._onLinkFailed(id, link, 'retry');
+    else if (this.peers.has(id)) this._ensureLink(id);
+  }
+
+  get serverStatus() {
+    const rooms = [...this.rooms.values()];
+    return { rooms: rooms.length, connected: Math.max(0, ...rooms.map(r => r.sig.connected)), total: rooms[0]?.sig.total || 0 };
+  }
+
   _onLinkFailed(id, link, reason) {
     if (this.links.get(id) !== link) return;
     link.close();

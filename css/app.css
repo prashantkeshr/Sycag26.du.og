@@ -487,3 +487,13 @@ button.member:hover { background: var(--s2); }
 .pop-actions { display: flex; gap: 8px; }
 .pop .callbtn { width: 40px; height: 40px; }
 .pop .callbtn .ico { width: 18px; height: 18px; }
+.nc { display: grid; gap: 18px; }
+.nc-sec h4 { margin: 0 0 8px; font-size: var(--fs-m); }
+.nc-line { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; line-height: 1.45; }
+.nc-line > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.nc-pill { flex: none; min-width: 60px; text-align: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; margin-top: 2px; }
+.nc-pill.ok { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+.nc-pill.warn { background: color-mix(in srgb, #f5b942 22%, transparent); color: #f5b942; }
+.nc-pill.bad { background: color-mix(in srgb, var(--danger) 22%, transparent); color: var(--danger); }
+.nc-dev { padding: 10px 12px; border-radius: 14px; background: var(--s2); border: 1px solid var(--line); margin-bottom: 8px; }
+.nc-dev-head { display: flex; justify-content: space-between; gap: 10px; }

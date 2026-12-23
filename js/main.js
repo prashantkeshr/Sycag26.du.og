@@ -101,6 +101,20 @@ function paintStrip() {
 function attention(title, body, hash) {
   if (document.hidden) { notify(title, { body, tag: 'dhurta', data: { hash: hash || '' }, vibrate: [120, 60, 120] }); document.title = `• ${title}`; }
 }
+// A device that stays "connecting" usually means the network blocks direct connections. Say so, and offer the connection check.
+const tryingSince = new Map(), hinted = new Map();
+setInterval(() => {
+  const now = Date.now();
+  for (const p of hub.peerList) {
+    if (hub.linkTo(p.id)?.state === 'connected') { tryingSince.delete(p.id); continue; }
+    if (!tryingSince.has(p.id)) { tryingSince.set(p.id, now); continue; }
+    if (now - tryingSince.get(p.id) < 15000 || now - (hinted.get(p.id) || 0) < 120000 || document.hidden) continue;
+    hinted.set(p.id, now);
+    toast(`Still connecting to ${nameOfPeer(p.id)}. The network may be blocking a direct connection.`, { ico: 'wifi-off', ms: 15000, action: { label: 'Check connection', fn: () => import('./ui/netcheck.js').then(m => m.openConnectionCheck()) } });
+  }
+  for (const id of [...tryingSince.keys()]) if (!hub.peers.has(id)) { tryingSince.delete(id); hinted.delete(id); }
+}, 3000);
+
 addEventListener('focus', () => { document.title = 'Dhurta Sync'; });
 // What the user chose on a system notification (see sw.js notificationclick).
 navigator.serviceWorker?.addEventListener('message', async e => {

@@ -37,11 +37,14 @@ export class PeerLink extends Emitter {
     this._lastPong = Date.now();
     this._closed = false;
     this._channelsReady = false;
+    this.born = Date.now();
+    this.iceErrors = [];            // STUN/TURN servers that could not be reached, for the connection check
 
     this.pc = new RTCPeerConnection({ iceServers, iceTransportPolicy, iceCandidatePoolSize: 4, bundlePolicy: 'max-bundle', ...(certificate ? { certificates: [certificate] } : {}) });
     this.pc.onicecandidate = ({ candidate }) => {
       if (candidate) this._signal({ t: 'ice', c: candidate.toJSON() });
     };
+    this.pc.onicecandidateerror = e => { if (this.iceErrors.length < 6) this.iceErrors.push({ code: e.errorCode, url: e.url, text: e.errorText }); };
     this.pc.onnegotiationneeded = () => this._negotiate();
     this.pc.ontrack = e => this.emit('track', e);
     this.pc.onconnectionstatechange = () => this._onConnState();
@@ -202,6 +205,25 @@ export class PeerLink extends Emitter {
         best.addEventListener('bufferedamountlow', done);
       });
     }
+  }
+
+  // What this link knows about the connection attempt: which kinds of address each side offered and where it is stuck.
+  async diagnose() {
+    const count = sdp => {
+      const seen = new Set(), o = { host: 0, hostMdns: 0, srflx: 0, relay: 0, prflx: 0 };
+      for (const m of (sdp || '').matchAll(/^a=candidate:\S+ \d+ \w+ \d+ (\S+) (\d+) typ (\w+)/gm)) {
+        const key = m[1] + ':' + m[2]; if (seen.has(key)) continue; seen.add(key);
+        if (m[3] === 'host') o[m[1].endsWith('.local') ? 'hostMdns' : 'host']++; else if (m[3] in o) o[m[3]]++;
+      }
+      return o;
+    };
+    const pc = this.pc;
+    return {
+      state: this.state, ice: pc.iceConnectionState, conn: pc.connectionState, gathering: pc.iceGatheringState, signaling: pc.signalingState,
+      hasRemote: !!pc.remoteDescription, ageMs: Date.now() - this.born, errors: [...this.iceErrors],
+      local: count(pc.localDescription?.sdp), remote: count(pc.remoteDescription?.sdp),
+      path: this.state === 'connected' ? await this.connectionKind() : null,
+    };
   }
 
   async connectionKind() {

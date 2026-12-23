@@ -132,6 +132,7 @@ export function mount(root) {
       row('Notifications', 'Show a system notification when the tab is in the background.', notify),
     ),
     section('Connection',
+      row('Connection check', 'Find out why a device will not connect, and what to change.', h('button.btn.sm', { onclick: () => import('./netcheck.js').then(m => m.openConnectionCheck()), html: `${icon('wifi', 's')}Run check` })),
       row('Always use a relay', 'Hides your IP address from the other device. Needs a relay server and is slower.', toggle('relayOnly')),
       h('div.setting.col', null, h('div.grow-t', null, h('b', null, 'Relay (TURN) server'), h('small', null, 'About one connection in ten cannot go direct. Add your own TURN server on three lines: address, username, password.')), turn,
         h('div.actions', null, h('button.btn.sm', { onclick: saveTurn }, 'Save relay'))),
