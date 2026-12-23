@@ -14,6 +14,8 @@ const REASONS = {
   missed: 'Missed call', 'ended-by-peer': 'Call ended', lost: 'Connection lost', hangup: null,
 };
 
+const quality = rtt => rtt == null ? null : rtt < 120 ? ['good', 'is good'] : rtt < 300 ? ['fair', 'is fair'] : ['poor', 'is poor'];
+
 export function startCall(peer, video) {
   if (calls.active) { toast('You are already on a call', { ico: 'phone' }); return; }
   if (hub.linkTo(peer)?.state !== 'connected') { toast('This device is not connected right now. Wait until it shows Connected, then try again.', { ico: 'circle-alert', ms: 5000 }); return; }
@@ -231,8 +233,11 @@ export function initCalls() {
       return h('button.call-thumb' + (x.mirror ? '.mirror' : ''), { 'aria-label': `Show ${x.label} large`, title: `Show ${x.label} large`, onclick: () => { spot = x.key; render(); } }, v, h('span', null, x.label));
     });
 
+    const lk = hub.linkTo(c.peer), weak = c.status === 'active' && lk?.state === 'unstable';
+    const q = c.status === 'active' && !weak ? quality(lk?.rtt) : null;
     const status = c.status === 'active' ? '' : c.status === 'calling' ? 'Calling…' : 'Connecting…';
-    const timer = h('span.call-time', null, c.status === 'active' ? fmt(Date.now() - c.startedAt) : status);
+    const timer = h('span.call-time', null, weak ? 'Reconnecting…' : c.status === 'active' ? fmt(Date.now() - c.startedAt) : status);
+    const qual = weak ? h('span.badge.warn', null, 'Connection lost, trying to restore it') : q ? h('span.cq.' + q[0], { title: `Connection ${q[1]}${lk?.rtt != null ? ` (${lk.rtt} ms)` : ''}`, 'aria-label': `Connection ${q[1]}` }, h('i'), h('i'), h('i')) : null;
 
     const btn = (ico, label, on, fn, cls = '') => h('button.callbtn' + cls, { 'aria-label': label, title: label, 'aria-pressed': String(!!on), onclick: fn, html: icon(ico) });
     const canFit = !!big && big.key !== 'screen';
@@ -259,7 +264,7 @@ export function initCalls() {
         voiceOnly ? h('div.call-avatar.big', { html: mark(c.peer, kindOf(c.peer), 132) }) : [backdrop, main],
         thumbs.length ? h('div.call-thumbs', null, ...thumbs) : null,
       ),
-      h('header.call-head', null, h('button.iconbtn.call-min', { 'aria-label': 'Minimise the call', title: 'Minimise the call (keeps going while you use the app)', onclick: () => { mini = true; menuOpen = ''; render(); }, html: icon('chevron-down') }), h('b', null, name), timer, big && tiles.length > 1 ? h('span.badge', null, big.label) : null, c.screen ? h('span.badge', null, 'Sharing your screen') : null),
+      h('header.call-head', null, h('button.iconbtn.call-min', { 'aria-label': 'Minimise the call', title: 'Minimise the call (keeps going while you use the app)', onclick: () => { mini = true; menuOpen = ''; render(); }, html: icon('chevron-down') }), h('b', null, name), timer, qual, big && tiles.length > 1 ? h('span.badge', null, big.label) : null, c.screen ? h('span.badge', null, 'Sharing your screen') : null),
       menuOpen === 'sound' ? audioMenu() : menuOpen === 'more' ? moreMenu() : null,
       controls,
     ].filter(Boolean));
@@ -271,6 +276,13 @@ export function initCalls() {
 
   addEventListener('resize', () => refit?.());
   calls.on('update', render);
+  hub.on('link:state', id => { if (calls.active?.peer === id) render(); });
+  setInterval(() => {                                                                          // keeps the quality bars fresh without rebuilding the call screen
+    const c = calls.active; if (c?.status !== 'active') return;
+    const el = root?.querySelector('.cq'), q = quality(hub.linkTo(c.peer)?.rtt);
+    if (el && q) { el.className = 'cq ' + q[0]; el.setAttribute('aria-label', `Connection ${q[1]}`); }
+    else if (!el && q) render();
+  }, 4000);
   calls.on('ended', (c, reason) => {
     render(); if (reason !== 'declined' && reason !== 'missed') sounds.hangup();
     const msg = REASONS[reason];

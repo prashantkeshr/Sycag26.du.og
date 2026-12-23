@@ -588,3 +588,11 @@ button.member:hover { background: var(--s2); }
 .msg[hidden] { display: none; }
 .hist-search { width: 100%; max-width: 420px; margin: 0 0 14px; height: 42px; }
 .hist-row[hidden] { display: none; }
+/* Call connection quality */
+.cq { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; margin-left: 4px; }
+.cq i { width: 3px; border-radius: 1px; background: var(--text-3); opacity: .4; }
+.cq i:nth-child(1) { height: 5px; } .cq i:nth-child(2) { height: 9px; } .cq i:nth-child(3) { height: 14px; }
+.cq.good i { background: var(--ok, #3ddc97); opacity: 1; }
+.cq.fair i:nth-child(-n+2) { background: var(--warn); opacity: 1; }
+.cq.poor i:nth-child(1) { background: var(--bad, #ff6b6b); opacity: 1; }
+.badge.warn { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
