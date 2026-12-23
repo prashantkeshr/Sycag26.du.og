@@ -4,7 +4,7 @@ import { formatBytes, formatRate, formatEta } from '../core/util.js';
 import { h, icon, esc, ringSvg, fileIcon, timeAgo } from './dom.js';
 import { mark } from './marks.js';
 import { LinkStage } from './fields.js';
-import { buildPair, connectedPeers, openPeerSheet, pathLabel, pickPeer, sendFiles, showIncoming, openPairDialog, openSelfSheet } from './dialogs.js';
+import { buildPair, connectedPeers, openPeerSheet, pathLabel, pickPeer, sendFiles, showIncoming, openPairDialog } from './dialogs.js';
 import { info, activityMap, totals } from './uistate.js';
 import { saveReceived, saveZip, zippable } from './save.js';
 
@@ -164,7 +164,7 @@ function wireDrop() {
 export function initSend() {
   stage = new LinkStage(document.getElementById('stage'), document.getElementById('nodes'));
   nodesEl = document.getElementById('nodes'); pairEl = document.getElementById('pair'); panelEl = document.getElementById('panel');
-  const me = h('button.node.me', { type: 'button', 'aria-label': 'This device', onclick: openSelfSheet });
+  const me = h('button.node.me', { type: 'button', 'aria-label': 'Connect a device', title: 'Connect a device', onclick: openPairDialog });
   const paintMe = () => { me.innerHTML = `${mark(hub.me.id, hub.me.kind, 78)}<span class="name">You</span><span class="meta">${esc(hub.me.name)}</span>`; };
   paintMe(); nodesEl.append(me); stage.setMeNode(me); bus.on('me', paintMe); hub.on('me', paintMe);
 
