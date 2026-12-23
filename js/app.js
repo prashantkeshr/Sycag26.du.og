@@ -51,7 +51,7 @@ hub.on('peer:update', p => known.touch(p));
 // ── Settings ──
 const DEFAULTS = {
   theme: 'midnight', accent: 'cyan', scale: 'default', motion: 'auto',
-  sounds: true, notify: false, linkPreviews: false, autoAccept: 'ask', autoSave: false, zipMulti: false, clipSync: false, relayOnly: false, turn: '',
+  sounds: true, notify: false, linkPreviews: false, autoAccept: 'ask', autoSave: false, autoPop: true, zipMulti: false, clipSync: false, relayOnly: false, turn: '',
 };
 
 class Settings extends Emitter {

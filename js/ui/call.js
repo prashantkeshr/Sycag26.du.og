@@ -4,6 +4,7 @@ import { mark } from './marks.js';
 import { sounds } from './sound.js';
 import { settings } from '../app.js';
 import { notify, closeNotification, askForNotifications } from './notify.js';
+import { ls } from '../core/util.js';
 
 const nameOf = id => (hub.peers.get(id) || known.map[id])?.name || 'Device';
 const kindOf = id => (hub.peers.get(id) || known.map[id])?.kind;
@@ -33,6 +34,8 @@ export function initCalls() {
   // The single element that plays the other person's voice. Keeping it outside the redrawn call screen means the sound never cuts out,
   // and it lets us send it to a chosen speaker, headset or Bluetooth device.
   const audioEl = h('audio', { autoplay: true }); audioEl.style.display = 'none'; document.body.append(audioEl);
+  const MINI_SIZES = [['s', 150], ['m', 210], ['l', 300]];
+  let miniCorner = ls.get('miniCorner') || 'br', miniSize = ls.get('miniSize') || 'm', dragged = false;
   let mini = false, refit = null, spot = '', hadScreen = false, fitMode = 'fit', menuOpen = '', idle = false, idleT = 0, pw = null, popRoot = null, devices = { inputs: [], outputs: [] };
 
   function bindAudio(c) {
@@ -119,6 +122,36 @@ export function initCalls() {
     pw.addEventListener('pagehide', () => { pw = popRoot = null; if (calls.active) render(); });
     render();
   }
+  // While a call is live the page tells the browser it is a call (title, controls), which lets Chrome float it by itself when you switch away,
+  // like Meet. Where the browser needs a click first, the pop-out is tried anyway and the system notification stays as the fallback.
+  let wl = null;
+  const live = () => calls.active?.status === 'active';
+  function callSession(on) {
+    try {
+      const ms = navigator.mediaSession; if (!ms) return;
+      if (on) {
+        ms.metadata = new MediaMetadata({ title: `Call with ${nameOf(calls.active.peer)}`, artist: 'Dhurta Sync' });
+        ms.playbackState = 'playing';
+        ms.setActionHandler('hangup', () => calls.end());
+        ms.setActionHandler('togglemicrophone', () => calls.setMuted(!calls.active?.muted));
+        ms.setActionHandler('togglecamera', () => { const c = calls.active; if (c?.local?.getVideoTracks().length) calls.setCamera(c.camOff); });
+      } else { ms.metadata = null; ms.playbackState = 'none'; for (const a of ['hangup', 'togglemicrophone', 'togglecamera']) ms.setActionHandler(a, null); }
+    } catch { /* an action this browser does not know */ }
+    if (on && !wl && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { wl = l; l.addEventListener('release', () => { wl = null; }); }).catch(() => {});
+    if (!on) { wl?.release().catch(() => {}); wl = null; }
+  }
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) { if (live() && settings.get('autoPop') && hasDocPip() && !pw) { try { await popOutWindow(); } catch { /* needs a click first */ } } }
+    else if (live() && wl === null) callSession(true);                                     // the screen lock is released when the tab hides; take it again
+  });
+  addEventListener('keydown', e => {
+    const c = calls.active; if (!c || c.status !== 'active' || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(e.target.tagName)) return;
+    const k = e.key.toLowerCase();
+    if (k === 'm') { calls.setMuted(!c.muted); e.preventDefault(); }
+    else if (k === 'v' && c.local?.getVideoTracks().length) { calls.setCamera(c.camOff); e.preventDefault(); }
+    else if (k === 'f' && !mini && root?.requestFullscreen) { toggleFullscreen(); e.preventDefault(); }
+    else if (k === 'escape' && !document.fullscreenElement && !mini) { mini = true; render(); }
+  });
   try { navigator.mediaSession?.setActionHandler('enterpictureinpicture', () => { if (calls.active?.status === 'active') (hasDocPip() ? popOutWindow() : popOut()); }); } catch { /* not supported */ }
 
   function renderPop(c, big, voiceOnly) {
@@ -149,16 +182,45 @@ export function initCalls() {
 
   function bindStream(videoEl, stream) { if (videoEl.srcObject !== stream) videoEl.srcObject = stream || null; }
 
+  // The small call window can be dragged anywhere; on release it snaps to the nearest corner and remembers it.
+  function bindMiniDrag(el) {
+    let sx = 0, sy = 0, ox = 0, oy = 0, on = false, id = null;
+    el.addEventListener('pointerdown', e => {
+      if (!el.classList.contains('mini') || e.target.closest('button') || e.button > 0) return;
+      const r = el.getBoundingClientRect(); sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top; on = true; id = e.pointerId; dragged = false;
+    });
+    addEventListener('pointermove', e => {
+      if (!on || e.pointerId !== id) return;
+      if (!dragged && Math.hypot(e.clientX - sx, e.clientY - sy) < 6) return;
+      if (!dragged) { dragged = true; el.setPointerCapture?.(id); el.classList.add('dragging'); }
+      el.style.inset = 'auto'; el.style.right = 'auto'; el.style.bottom = 'auto';
+      el.style.left = Math.max(4, Math.min(innerWidth - el.offsetWidth - 4, ox + e.clientX - sx)) + 'px';
+      el.style.top = Math.max(4, Math.min(innerHeight - el.offsetHeight - 4, oy + e.clientY - sy)) + 'px';
+    });
+    const end = e => {
+      if (!on || e.pointerId !== id) return;
+      on = false; el.classList.remove('dragging');
+      if (!dragged) return;
+      const r = el.getBoundingClientRect();
+      miniCorner = (r.top + r.height / 2 < innerHeight / 2 ? 't' : 'b') + (r.left + r.width / 2 < innerWidth / 2 ? 'l' : 'r');
+      ls.set('miniCorner', miniCorner);
+      el.style.cssText = '';
+      render();
+      setTimeout(() => { dragged = false; }, 50);            // swallow the click that follows a drag
+    };
+    addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  }
+
   function render() {
     const c = calls.active;
-    if (!c) { root?.remove(); root = null; setTone(''); wasActive = false; menuOpen = ''; idle = false; clearTimeout(idleT); idleT = 0; clearTimeout(menuTimer); pw?.close(); pw = popRoot = null; fitMode = 'fit'; spot = ''; hadScreen = false; mini = false; if (document.pictureInPictureElement) document.exitPictureInPicture?.().catch(() => {}); audioEl.srcObject = null; clearInterval(tick); document.body.classList.remove('in-call'); return; }
+    if (!c) { callSession(false); root?.remove(); root = null; setTone(''); wasActive = false; menuOpen = ''; idle = false; clearTimeout(idleT); idleT = 0; clearTimeout(menuTimer); pw?.close(); pw = popRoot = null; fitMode = 'fit'; spot = ''; hadScreen = false; mini = false; if (document.pictureInPictureElement) document.exitPictureInPicture?.().catch(() => {}); audioEl.srcObject = null; clearInterval(tick); document.body.classList.remove('in-call'); return; }
     document.body.classList.add('in-call');
-    if (!root) { root = h('section.call', { role: 'dialog', 'aria-label': 'Call' }); layer.append(root); for (const ev of ['pointermove', 'pointerdown', 'keydown']) root.addEventListener(ev, wake); }
+    if (!root) { root = h('section.call', { role: 'dialog', 'aria-label': 'Call' }); layer.append(root); for (const ev of ['pointermove', 'pointerdown', 'keydown']) root.addEventListener(ev, wake); bindMiniDrag(root); }
     const name = nameOf(c.peer);
     setTone(c.status === 'ringing' ? 'ring' : c.status === 'calling' ? 'back' : '');
-    if (c.status === 'active' && !wasActive) { wasActive = true; sounds.connected(); }
+    if (c.status === 'active' && !wasActive) { wasActive = true; sounds.connected(); callSession(true); }
     if (c.status === 'ringing') mini = false;
-    root.className = 'call ' + c.status + (c.video ? ' video' : ' voice') + (mini ? ' mini' : '') + (idle ? ' idle' : '');
+    root.className = 'call ' + c.status + (c.video ? ' video' : ' voice') + (mini ? ` mini c-${miniCorner} sz-${miniSize}` : '') + (idle ? ' idle' : '');
 
     if (c.status === 'ringing') {
       root.innerHTML = '';
@@ -215,11 +277,13 @@ export function initCalls() {
       return;
     }
     if (mini) {
-      const body = h('div.mini-body', { role: 'button', tabindex: '0', 'aria-label': 'Return to the call', onclick: () => { mini = false; render(); }, onkeydown: e => { if (e.key === 'Enter') { mini = false; render(); } } },
+      const body = h('div.mini-body', { role: 'button', tabindex: '0', 'aria-label': 'Return to the call', onclick: () => { if (dragged) { dragged = false; return; } mini = false; render(); }, onkeydown: e => { if (e.key === 'Enter') { mini = false; render(); } } },
         big ? main : h('div.call-avatar', { html: mark(c.peer, kindOf(c.peer), 56) }),
         h('div.mini-info', null, h('b', null, name), h('span.call-time', null, c.status === 'active' ? fmt(Date.now() - c.startedAt) : c.status === 'calling' ? 'Calling…' : 'Connecting…')));
       root.innerHTML = '';
       root.append(body, h('div.mini-actions', null,
+        h('button.callbtn', { 'aria-label': 'Change window size', title: 'Change window size', onclick: () => { const i = MINI_SIZES.findIndex(s => s[0] === miniSize); miniSize = MINI_SIZES[(i + 1) % MINI_SIZES.length][0]; ls.set('miniSize', miniSize); render(); }, html: icon('maximize-2') }),
+        hasDocPip() && h('button.callbtn', { 'aria-label': 'Pop out above other apps', title: 'Pop out above other apps', onclick: popOutWindow, html: icon('external-link') }),
         h('button.callbtn', { 'aria-label': c.muted ? 'Unmute' : 'Mute', title: c.muted ? 'Unmute' : 'Mute', 'aria-pressed': String(!!c.muted), onclick: () => calls.setMuted(!c.muted), html: icon(c.muted ? 'mic-off' : 'mic') }),
         h('button.callbtn.end', { 'aria-label': 'End call', title: 'End call', onclick: () => calls.end(), html: icon('phone-off') })));
       clearInterval(tick);

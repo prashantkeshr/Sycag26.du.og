@@ -124,6 +124,7 @@ export function mount(root) {
       })),
     ),
     section('Alerts',
+      row('Pop out calls automatically', 'When you switch tabs or windows during a call, it floats above other apps so you can keep talking. Chrome and Edge on a computer.', toggle('autoPop')),
       row('Sounds', 'A ringtone for calls and soft tones for messages and incoming files.', toggle('sounds', i => { if (i.checked) sounds.message(); })),
       row('Hear them', 'Preview the tones.', h('div.actions', null,
         h('button.btn.sm', { onclick: () => { sounds.ring(true); setTimeout(() => sounds.stop(), 3300); }, html: `${icon('phone', 's')}Ringtone` }),

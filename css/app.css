@@ -605,3 +605,13 @@ button.member:hover { background: var(--s2); }
 .tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line-2); }
 .tour-dots i.on { background: var(--accent); width: 20px; border-radius: 4px; }
 .tour .actions { display: flex; gap: 10px; justify-content: center; width: 100%; }
+/* Small call window: corners, sizes, dragging */
+.call.mini { cursor: grab; touch-action: none; user-select: none; transition: width .18s var(--ease); }
+.call.mini.dragging { cursor: grabbing; transition: none; box-shadow: 0 22px 60px rgba(0,0,0,.65); }
+.call.mini.sz-s { width: 150px; } .call.mini.sz-m { width: 210px; } .call.mini.sz-l { width: 300px; }
+.call.mini.sz-l .call-main { max-height: 32vh; }
+.call.mini.c-br { inset: auto 14px 92px auto; } .call.mini.c-bl { inset: auto auto 92px 14px; }
+.call.mini.c-tr { inset: 70px 14px auto auto; } .call.mini.c-tl { inset: 70px auto auto 14px; }
+@media (min-width: 900px) { .call.mini.c-br { inset: auto 20px 20px auto; } .call.mini.c-bl { inset: auto auto 20px 20px; } .call.mini.c-tr { inset: 76px 20px auto auto; } .call.mini.c-tl { inset: 76px auto auto 20px; } }
+.call.mini .mini-actions { flex-wrap: wrap; gap: 8px; }
+.call.mini.sz-s .callbtn { width: 34px; height: 34px; }
