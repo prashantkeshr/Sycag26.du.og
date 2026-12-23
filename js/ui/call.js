@@ -31,7 +31,7 @@ export function initCalls() {
   // The single element that plays the other person's voice. Keeping it outside the redrawn call screen means the sound never cuts out,
   // and it lets us send it to a chosen speaker, headset or Bluetooth device.
   const audioEl = h('audio', { autoplay: true }); audioEl.style.display = 'none'; document.body.append(audioEl);
-  let mini = false, refit = null, spot = '', hadScreen = false, fitMode = 'fit', menuOpen = false, devices = { inputs: [], outputs: [] };
+  let mini = false, refit = null, spot = '', hadScreen = false, fitMode = 'fit', menuOpen = '', idle = false, idleT = 0, pw = null, popRoot = null, devices = { inputs: [], outputs: [] };
 
   function bindAudio(c) {
     if (audioEl.srcObject !== (c.remote || null)) audioEl.srcObject = c.remote || null;
@@ -46,22 +46,22 @@ export function initCalls() {
   // The sound menu closes when you tap anywhere else, shortly after you pick something, or on its own after four idle seconds.
   let menuTimer = 0;
   const armMenu = () => { clearTimeout(menuTimer); menuTimer = setTimeout(closeMenu, 4000); };
-  function closeMenu() { clearTimeout(menuTimer); if (!menuOpen) return; menuOpen = false; render(); }
+  function closeMenu() { clearTimeout(menuTimer); if (!menuOpen) return; menuOpen = ''; render(); }
   const toggleFullscreen = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else root?.requestFullscreen?.().catch(() => {}); };
   document.addEventListener('fullscreenchange', () => { if (calls.active) render(); });
 
-  async function toggleMenu() {
-    if (menuOpen) { closeMenu(); return; }
-    menuOpen = true; devices = await calls.audioDevices();
+  async function toggleMenu(kind) {
+    if (menuOpen === kind) { closeMenu(); return; }
+    menuOpen = kind; if (kind === 'sound') devices = await calls.audioDevices();
     armMenu(); render();
   }
   document.addEventListener('pointerdown', e => {
     if (!menuOpen) return;
     if (e.target.closest?.('.call-menu')) { armMenu(); return; }
-    if (e.target.closest?.('[aria-label="Sound and microphone"]')) return;   // that button toggles it itself
+    if (e.target.closest?.('[data-menu]')) return;                           // those buttons toggle their own menu
     closeMenu();
   }, true);
-  navigator.mediaDevices?.addEventListener?.('devicechange', async () => { if (menuOpen) { devices = await calls.audioDevices(); render(); } });
+  navigator.mediaDevices?.addEventListener?.('devicechange', async () => { if (menuOpen === 'sound') { devices = await calls.audioDevices(); render(); } });
 
   function audioMenu() {
     const c = calls.active;
@@ -88,7 +88,6 @@ export function initCalls() {
     try { if (document.pictureInPictureElement) await document.exitPictureInPicture(); else { if (!pipEl.srcObject) return; await pipEl.play().catch(() => {}); await pipEl.requestPictureInPicture(); } }
     catch { toast('Picture-in-picture is not available here.', { ico: 'info' }); }
   };
-  try { navigator.mediaSession?.setActionHandler('enterpictureinpicture', () => { if (calls.active?.video) popOut(); }); } catch { /* not supported */ }
 
   // System notifications for a call that needs attention while the app is in the background.
   let noteKey = '';
@@ -105,18 +104,59 @@ export function initCalls() {
   };
   document.addEventListener('visibilitychange', () => callNote(calls.active));
 
+  // ── Chrome pop-out window (Document Picture-in-Picture): a small always-on-top window with the picture and the call controls, like WhatsApp Web.
+  const hasDocPip = () => 'documentPictureInPicture' in window;
+  async function popOutWindow() {
+    if (pw) { pw.close(); return; }
+    try { pw = await documentPictureInPicture.requestWindow({ width: 380, height: 300 }); }
+    catch { toast('Your browser could not open a pop-out window. Chrome or Edge on a computer can.', { ico: 'info', ms: 5000 }); return; }
+    const d = pw.document;
+    for (const n of document.querySelectorAll('link[rel="stylesheet"], style')) d.head.append(n.cloneNode(true));
+    for (const a of document.documentElement.attributes) d.documentElement.setAttribute(a.name, a.value);
+    d.body.append(document.getElementById('sprite').cloneNode(true));
+    pw.addEventListener('pagehide', () => { pw = popRoot = null; if (calls.active) render(); });
+    render();
+  }
+  try { navigator.mediaSession?.setActionHandler('enterpictureinpicture', () => { if (calls.active?.status === 'active') (hasDocPip() ? popOutWindow() : popOut()); }); } catch { /* not supported */ }
+
+  function renderPop(c, big, voiceOnly) {
+    const d = pw.document;
+    if (!popRoot) { popRoot = d.createElement('section'); popRoot.className = 'pop'; d.body.append(popRoot); }
+    const v = h('video.pop-video' + (big?.mirror ? '.mirror' : ''), { autoplay: true, playsinline: true }); v.muted = true; v.srcObject = big?.stream || null;
+    const bd = h('video.pop-backdrop', { autoplay: true, playsinline: true }); bd.muted = true; bd.srcObject = big?.stream || null;
+    const b = (ico, label, fn, cls = '', on = false) => h('button.callbtn' + cls, { 'aria-label': label, title: label, 'aria-pressed': String(on), onclick: fn, html: icon(ico) });
+    const hasCam = !!c.local?.getVideoTracks().length;
+    popRoot.replaceChildren(
+      h('div.pop-stage', null, voiceOnly ? h('div.call-avatar', { html: mark(c.peer, kindOf(c.peer), 88) }) : [bd, v]),
+      h('div.pop-bar', null,
+        h('div.pop-info', null, h('b', null, nameOf(c.peer)), h('span.call-time', null, c.status === 'active' ? fmt(Date.now() - c.startedAt) : 'Connecting…')),
+        h('div.pop-actions', null,
+          b(c.muted ? 'mic-off' : 'mic', c.muted ? 'Unmute' : 'Mute', () => calls.setMuted(!c.muted), '', c.muted),
+          hasCam && b(c.camOff ? 'video-off' : 'video', c.camOff ? 'Turn camera on' : 'Turn camera off', () => calls.setCamera(c.camOff), '', c.camOff),
+          b('external-link', 'Bring the call back to the page', () => pw.close()),
+          b('phone-off', 'End call', () => calls.end(), '.end'))));
+    v.play?.().catch(() => {}); bd.play?.().catch(() => {});
+  }
+
+  // Video calls fade the buttons out after a few still seconds, like WhatsApp; any touch or movement brings them back.
+  const wake = () => {
+    clearTimeout(idleT);
+    if (idle) { idle = false; root?.classList.remove('idle'); }
+    idleT = setTimeout(() => { if (root && root.classList.contains('video-on') && !menuOpen) { idle = true; root.classList.add('idle'); } }, 4500);
+  };
+
   function bindStream(videoEl, stream) { if (videoEl.srcObject !== stream) videoEl.srcObject = stream || null; }
 
   function render() {
     const c = calls.active;
-    if (!c) { root?.remove(); root = null; setTone(''); wasActive = false; menuOpen = false; clearTimeout(menuTimer); fitMode = 'fit'; spot = ''; hadScreen = false; mini = false; if (document.pictureInPictureElement) document.exitPictureInPicture?.().catch(() => {}); audioEl.srcObject = null; clearInterval(tick); document.body.classList.remove('in-call'); return; }
+    if (!c) { root?.remove(); root = null; setTone(''); wasActive = false; menuOpen = ''; idle = false; clearTimeout(idleT); idleT = 0; clearTimeout(menuTimer); pw?.close(); pw = popRoot = null; fitMode = 'fit'; spot = ''; hadScreen = false; mini = false; if (document.pictureInPictureElement) document.exitPictureInPicture?.().catch(() => {}); audioEl.srcObject = null; clearInterval(tick); document.body.classList.remove('in-call'); return; }
     document.body.classList.add('in-call');
-    if (!root) { root = h('section.call', { role: 'dialog', 'aria-label': 'Call' }); layer.append(root); }
+    if (!root) { root = h('section.call', { role: 'dialog', 'aria-label': 'Call' }); layer.append(root); for (const ev of ['pointermove', 'pointerdown', 'keydown']) root.addEventListener(ev, wake); }
     const name = nameOf(c.peer);
     setTone(c.status === 'ringing' ? 'ring' : c.status === 'calling' ? 'back' : '');
     if (c.status === 'active' && !wasActive) { wasActive = true; sounds.connected(); }
     if (c.status === 'ringing') mini = false;
-    root.className = 'call ' + c.status + (c.video ? ' video' : ' voice') + (mini ? ' mini' : '');
+    root.className = 'call ' + c.status + (c.video ? ' video' : ' voice') + (mini ? ' mini' : '') + (idle ? ' idle' : '');
 
     if (c.status === 'ringing') {
       root.innerHTML = '';
@@ -163,6 +203,15 @@ export function initCalls() {
     main.addEventListener('loadedmetadata', applyFit); main.addEventListener('resize', applyFit);
     refit = applyFit;
 
+    root.classList.toggle('video-on', c.status === 'active' && !voiceOnly && !mini);
+    if (c.status === 'active' && !voiceOnly && !mini) { if (!idleT) wake(); } else { idle = false; root.classList.remove('idle'); }
+    if (pw && c.status !== 'ringing') {                                   // the call lives in the pop-out window; the page just shows a note
+      root.className = 'call popped'; root.innerHTML = '';
+      renderPop(c, big, voiceOnly);
+      clearInterval(tick);
+      if (c.status === 'active') tick = setInterval(() => { for (const r of [root, popRoot]) { const x = r?.querySelector('.call-time'); if (x && calls.active) x.textContent = fmt(Date.now() - calls.active.startedAt); } }, 1000);
+      return;
+    }
     if (mini) {
       const body = h('div.mini-body', { role: 'button', tabindex: '0', 'aria-label': 'Return to the call', onclick: () => { mini = false; render(); }, onkeydown: e => { if (e.key === 'Enter') { mini = false; render(); } } },
         big ? main : h('div.call-avatar', { html: mark(c.peer, kindOf(c.peer), 56) }),
@@ -187,25 +236,31 @@ export function initCalls() {
 
     const btn = (ico, label, on, fn, cls = '') => h('button.callbtn' + cls, { 'aria-label': label, title: label, 'aria-pressed': String(!!on), onclick: fn, html: icon(ico) });
     const canFit = !!big && big.key !== 'screen';
+    const menuBtn = (b, kind) => { b.dataset.menu = kind; return b; };
     const controls = h('div.call-actions', null,
       btn(c.muted ? 'mic-off' : 'mic', c.muted ? 'Unmute' : 'Mute', c.muted, () => calls.setMuted(!c.muted)),
       hasCam ? btn(c.camOff ? 'video-off' : 'video', c.camOff ? 'Turn camera on' : 'Turn camera off', c.camOff, () => calls.setCamera(c.camOff))
         : c.status === 'active' && btn('video', c.video ? 'Turn camera on' : 'Switch to video call', false, () => calls.enableCamera()),
-      c.status === 'active' && btn('volume-2', 'Sound and microphone', menuOpen, toggleMenu),
-      canFit && btn(fitMode === 'fill' ? 'minimize-2' : 'maximize-2', fitMode === 'fill' ? 'Show the whole picture' : 'Fill the screen (crops the edges)', fitMode === 'fill', () => { fitMode = fitMode === 'fill' ? 'fit' : 'fill'; render(); }),
-      !voiceOnly && canPip && btn('external-link', document.pictureInPictureElement ? 'Close the floating picture' : 'Float the picture above other apps', !!document.pictureInPictureElement, popOut),
-      !voiceOnly && root.requestFullscreen && btn('monitor', document.fullscreenElement ? 'Leave full screen' : 'Full screen', !!document.fullscreenElement, toggleFullscreen),
+      c.status === 'active' && menuBtn(btn('volume-2', 'Sound and microphone', menuOpen === 'sound', () => toggleMenu('sound')), 'sound'),
       c.status === 'active' && calls.canShareScreen && btn('monitor-up', c.screen ? 'Stop sharing' : 'Share screen', c.screen, () => calls.toggleScreen()),
+      c.status === 'active' && menuBtn(btn('ellipsis', 'More options', menuOpen === 'more', () => toggleMenu('more')), 'more'),
       h('button.callbtn.end', { 'aria-label': 'End call', title: 'End call', onclick: () => calls.end(), html: icon('phone-off') }),
     );
+    const act = (ico, label, fn, on = false) => h('button.call-opt', { role: 'menuitem', onclick: () => { menuOpen = ''; clearTimeout(menuTimer); fn(); render(); }, html: `<span class="opt-l">${icon(ico, 's')}${esc(label)}</span>${on ? icon('check', 's') : ''}` });
+    const moreMenu = () => h('div.call-menu', { role: 'menu' },
+      hasDocPip() && act('external-link', pw ? 'Bring the call back here' : 'Open in a pop-out window', popOutWindow, !!pw),
+      canPip && !voiceOnly && act('layers', document.pictureInPictureElement ? 'Close the floating picture' : 'Float the picture above other apps', popOut),
+      !voiceOnly && root.requestFullscreen && act('maximize-2', document.fullscreenElement ? 'Leave full screen' : 'Full screen', toggleFullscreen, !!document.fullscreenElement),
+      canFit && act(fitMode === 'fill' ? 'minimize-2' : 'scan', fitMode === 'fill' ? 'Show the whole picture' : 'Fill the screen (crops the edges)', () => { fitMode = fitMode === 'fill' ? 'fit' : 'fill'; }),
+      act('chevron-down', 'Minimise the call', () => { mini = true; }));
     root.innerHTML = '';
     root.append(...[
       h('div.call-stage', null,
         voiceOnly ? h('div.call-avatar.big', { html: mark(c.peer, kindOf(c.peer), 132) }) : [backdrop, main],
         thumbs.length ? h('div.call-thumbs', null, ...thumbs) : null,
       ),
-      h('header.call-head', null, h('button.iconbtn.call-min', { 'aria-label': 'Minimise the call', title: 'Minimise the call (keeps going while you use the app)', onclick: () => { mini = true; menuOpen = false; render(); }, html: icon('chevron-down') }), h('b', null, name), timer, big && tiles.length > 1 ? h('span.badge', null, big.label) : null, c.screen ? h('span.badge', null, 'Sharing your screen') : null),
-      menuOpen ? audioMenu() : null,
+      h('header.call-head', null, h('button.iconbtn.call-min', { 'aria-label': 'Minimise the call', title: 'Minimise the call (keeps going while you use the app)', onclick: () => { mini = true; menuOpen = ''; render(); }, html: icon('chevron-down') }), h('b', null, name), timer, big && tiles.length > 1 ? h('span.badge', null, big.label) : null, c.screen ? h('span.badge', null, 'Sharing your screen') : null),
+      menuOpen === 'sound' ? audioMenu() : menuOpen === 'more' ? moreMenu() : null,
       controls,
     ].filter(Boolean));
     applyFit();

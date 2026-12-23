@@ -465,3 +465,25 @@ button.member:hover { background: var(--s2); }
 .call.mini .callbtn { width: 40px; height: 40px; }
 .call.mini .callbtn .ico { width: 18px; height: 18px; }
 @media (min-width: 900px) { .call.mini { bottom: 20px; right: 20px; } }
+/* controls that fade out during a video call */
+.call-actions, .call-head, .call-thumbs { transition: opacity .3s ease; }
+.call.idle .call-actions, .call.idle .call-head, .call.idle .call-thumbs { opacity: 0; pointer-events: none; }
+.call.idle { cursor: none; }
+.call.popped { display: none; }
+.call-opt .opt-l { display: flex; align-items: center; gap: 12px; }
+.call-opt .opt-l .ico { width: 18px; height: 18px; color: var(--text-2); }
+/* the Chrome pop-out window */
+.pop { position: fixed; inset: 0; background: #000; color: #fff; overflow: hidden; }
+.pop-stage { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--accent) 14%, #050a14), #050a14 70%); }
+.pop-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.pop-video { position: relative; z-index: 1; width: 100%; height: 100%; min-width: 0; min-height: 0; max-width: 100%; max-height: 100%; object-fit: contain; }
+.pop-video.mirror { transform: scaleX(-1); }
+.pop-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(30px) brightness(.5); transform: scale(1.15); }
+.pop-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 30px 12px 12px; background: linear-gradient(transparent, #000d); opacity: 0; transition: opacity .2s; }
+.pop:hover .pop-bar, .pop:focus-within .pop-bar { opacity: 1; }
+.pop-info { min-width: 0; display: grid; gap: 2px; }
+.pop-info b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.pop-info .call-time { font-size: 12px; }
+.pop-actions { display: flex; gap: 8px; }
+.pop .callbtn { width: 40px; height: 40px; }
+.pop .callbtn .ico { width: 18px; height: 18px; }
