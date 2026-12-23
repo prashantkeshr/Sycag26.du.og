@@ -29,7 +29,7 @@ export function initCalls() {
   // The single element that plays the other person's voice. Keeping it outside the redrawn call screen means the sound never cuts out,
   // and it lets us send it to a chosen speaker, headset or Bluetooth device.
   const audioEl = h('audio', { autoplay: true }); audioEl.style.display = 'none'; document.body.append(audioEl);
-  let refit = null, fitMode = 'auto', menuOpen = false, devices = { inputs: [], outputs: [] };
+  let refit = null, fitMode = 'fit', menuOpen = false, devices = { inputs: [], outputs: [] };
 
   function bindAudio(c) {
     if (audioEl.srcObject !== (c.remote || null)) audioEl.srcObject = c.remote || null;
@@ -41,9 +41,9 @@ export function initCalls() {
     });
   }
 
-  // The sound menu closes when you tap anywhere else, shortly after you pick something, or on its own after a few idle seconds.
+  // The sound menu closes when you tap anywhere else, shortly after you pick something, or on its own after one idle second.
   let menuTimer = 0;
-  const armMenu = () => { clearTimeout(menuTimer); menuTimer = setTimeout(closeMenu, 5000); };
+  const armMenu = () => { clearTimeout(menuTimer); menuTimer = setTimeout(closeMenu, 1000); };
   function closeMenu() { clearTimeout(menuTimer); if (!menuOpen) return; menuOpen = false; render(); }
   async function toggleMenu() {
     if (menuOpen) { closeMenu(); return; }
@@ -78,7 +78,7 @@ export function initCalls() {
 
   function render() {
     const c = calls.active;
-    if (!c) { root?.remove(); root = null; setTone(''); wasActive = false; menuOpen = false; clearTimeout(menuTimer); fitMode = 'auto'; audioEl.srcObject = null; clearInterval(tick); document.body.classList.remove('in-call'); return; }
+    if (!c) { root?.remove(); root = null; setTone(''); wasActive = false; menuOpen = false; clearTimeout(menuTimer); fitMode = 'fit'; audioEl.srcObject = null; clearInterval(tick); document.body.classList.remove('in-call'); return; }
     document.body.classList.add('in-call');
     if (!root) { root = h('section.call', { role: 'dialog', 'aria-label': 'Call' }); layer.append(root); }
     const name = nameOf(c.peer);
@@ -109,14 +109,12 @@ export function initCalls() {
     bindStream(pip, c.screen ? null : c.local);
     bindAudio(c);
 
-    // Fit the picture to the screen: fill it when the video and the screen are the same shape, otherwise show all of it over a blurred copy.
+    // Always show the whole picture: a portrait phone camera on a landscape laptop (or the reverse) fits inside the window,
+    // clear of the buttons, over a blurred copy of itself. "Fill" is an optional crop, and a shared screen is never cropped.
     const applyFit = () => {
-      const vw = main.videoWidth, vh = main.videoHeight; if (!vw) return;
       const stage = main.parentElement; if (!stage) return;
-      const same = (vw >= vh) === (stage.clientWidth >= stage.clientHeight);
-      const sharing = !!c.remoteScreen;                  // never crop a shared screen
-      const mode = sharing ? 'fit' : fitMode === 'auto' ? (same ? 'fill' : 'fit') : fitMode;
-      main.classList.toggle('fill', mode === 'fill'); backdrop.hidden = mode === 'fill';
+      const fill = fitMode === 'fill' && !c.remoteScreen;
+      main.classList.toggle('fill', fill); stage.classList.toggle('fit', !fill); backdrop.hidden = fill;
     };
     main.addEventListener('loadedmetadata', applyFit); main.addEventListener('resize', applyFit);
     refit = applyFit;
@@ -133,7 +131,7 @@ export function initCalls() {
       hasCam ? btn(c.camOff ? 'video-off' : 'video', c.camOff ? 'Turn camera on' : 'Turn camera off', c.camOff, () => calls.setCamera(c.camOff))
         : c.status === 'active' && btn('video', c.video ? 'Turn camera on' : 'Switch to video call', false, () => calls.enableCamera()),
       c.status === 'active' && btn('volume-2', 'Sound and microphone', menuOpen, toggleMenu),
-      canFit && btn(main.classList.contains('fill') ? 'minimize-2' : 'maximize-2', 'Fit or fill the screen', false, () => { fitMode = main.classList.contains('fill') ? 'fit' : 'fill'; render(); }),
+      canFit && btn(fitMode === 'fill' ? 'minimize-2' : 'maximize-2', fitMode === 'fill' ? 'Show the whole picture' : 'Fill the screen (crops the edges)', fitMode === 'fill', () => { fitMode = fitMode === 'fill' ? 'fit' : 'fill'; render(); }),
       c.status === 'active' && calls.canShareScreen && btn('monitor-up', c.screen ? 'Stop sharing' : 'Share screen', c.screen, () => calls.toggleScreen()),
       h('button.callbtn.end', { 'aria-label': 'End call', title: 'End call', onclick: () => calls.end(), html: icon('phone-off') }),
     );
@@ -147,7 +145,6 @@ export function initCalls() {
       menuOpen ? audioMenu() : null,
       controls,
     );
-    if (fitMode === 'fill' && !canFit) fitMode = 'auto';
     applyFit();
     if (showRemote) main.play?.().catch(() => {});
     clearInterval(tick);
