@@ -44,9 +44,11 @@ export function mount(root) {
   el.notice = h('div.thread-notice');
   el.bg = h('canvas.ambient', { 'aria-hidden': 'true' });
   el.stripCv = h('canvas.thread-strip', { 'aria-hidden': 'true' });
+  el.replyBar = h('div.reply-bar', { hidden: '' });
+  el.search = h('div.thread-search', { hidden: '' });
   el.form = h('form.composer', null, el.attach, el.input, el.send);
   el.empty = h('div.thread-empty', { html: `${icon('message-square', 'l')}<b>Pick a device to message</b><span>Chats are stored on this device only.</span>` });
-  el.thread = h('section.chat-thread', null, el.bg, el.head, el.stripCv, el.msgs, el.notice, el.form, el.empty);
+  el.thread = h('section.chat-thread', null, el.bg, el.head, el.search, el.stripCv, el.msgs, el.notice, el.replyBar, el.form, el.empty);
   const back = () => { location.hash = '#/chat'; };
   root.append(
     h('aside.chat-list', null, h('div.chat-list-head', null, h('h2', null, 'Messages')), el.list),
@@ -96,8 +98,9 @@ export function mount(root) {
     }
     const group = prev && prev.dir === m.dir && m.at - prev.at < 180000;
     const copy = m.via === 'text' ? `<button class="bubble-copy" data-act="copy" data-id="${m.id}" aria-label="Copy text">${icon('copy', 's')}Copy</button>` : '';
-    const tick = m.dir === 'out' ? (m.failed ? '<i class="bad" title="Not delivered">!</i>' : icon('check', 's')) : '';
-    return h('div.msg.' + m.dir + (group ? '.grouped' : ''), { dataset: { id: m.id }, html: `${moreBtn}<div class="bubble">${previewHtml(m.lp)}<span class="txt">${linkify(m.text)}</span><span class="tm">${m.failed ? 'Not delivered ' : ''}${clock(m.at)}${tick}</span></div>${copy}` });
+    const tick = m.dir === 'out' ? (m.failed ? '<i class="bad" title="Not delivered">!</i>' : m.queued ? `<i class="wait" title="Will send when they are back online">${icon('clock', 's')}</i>` : m.delivered ? `<i class="dlv" title="Delivered">${icon('check-check', 's')}</i>` : icon('check', 's')) : '';
+    const quote = m.reply ? `<button type="button" class="quote" data-act="jump" data-id="${esc(m.reply.id)}"><b>${m.reply.who === 'you' ? 'You' : esc(peerOf(m.peer)?.name || 'Them')}</b><span>${esc(m.reply.text)}</span></button>` : '';
+    return h('div.msg.' + m.dir + (group ? '.grouped' : ''), { dataset: { id: m.id }, html: `${moreBtn}<div class="bubble">${quote}${previewHtml(m.lp)}<span class="txt">${linkify(m.text)}</span><span class="tm">${m.failed ? 'Not delivered ' : m.queued ? 'Will send when online ' : ''}${clock(m.at)}${tick}</span></div>${copy}` });
   }
 
   // ── File and media bubbles ──
@@ -188,6 +191,7 @@ export function mount(root) {
     if (selecting) return;
     const b = e.target.closest('[data-act]'); if (!b) return;
     const node = b.closest('.msg'); if (!node) return;
+    if (b.dataset.act === 'jump') { const tgt = el.msgs.querySelector(`.msg[data-id="${CSS.escape(b.dataset.id)}"]`); if (tgt) { tgt.scrollIntoView({ block: 'center', behavior: 'smooth' }); tgt.classList.add('flash'); setTimeout(() => tgt.classList.remove('flash'), 1400); } else toast('That message is no longer here', { ico: 'info' }); return; }
     if (b.dataset.act === 'menu') { const r = b.getBoundingClientRect(); messageMenu(node, r.right - 190, r.bottom + 4); return; }
     if (b.dataset.act === 'copy') {
       const m = (await chat.history(current)).find(x => x.id === node.dataset.id);
@@ -240,6 +244,7 @@ export function mount(root) {
     const textual = !isX && !node.classList.contains('sys');
     const busy = isX && ['waiting', 'active', 'paused'].includes(xfer.get(key)?.status);
     const items = [];
+    if (textual) items.push(['Reply', 'reply', async () => { const m = (await chat.history(current)).find(v => v.id === key); if (m) startReply(m); }]);
     if (textual) items.push(['Copy', 'copy', async () => { const m = (await chat.history(current)).find(v => v.id === key); if (m) copyText(m.text, 'Copied'); }]);
     items.push(['Select', 'circle-check', () => startSelect(key)]);
     if (!busy) {
@@ -334,6 +339,38 @@ export function mount(root) {
   }, { passive: true });
   for (const ev of ['touchmove', 'touchend', 'touchcancel']) el.msgs.addEventListener(ev, () => clearTimeout(lp), { passive: true });
 
+  // ── Replying to a message ──
+  let replyTo = null;
+  function startReply(m) {
+    replyTo = { id: m.id, text: m.text, mine: m.dir === 'out' };
+    el.replyBar.hidden = false;
+    el.replyBar.replaceChildren(
+      h('div.rb-t', null, h('b', null, replyTo.mine ? 'Replying to yourself' : `Replying to ${peerOf(current)?.name || 'them'}`), h('span', null, m.text.slice(0, 120))),
+      h('button.iconbtn', { type: 'button', 'aria-label': 'Cancel reply', onclick: clearReply, html: icon('x', 's') }));
+    el.input.focus();
+  }
+  function clearReply() { replyTo = null; el.replyBar.hidden = true; el.replyBar.replaceChildren(); }
+
+  // ── Search inside this chat: hides every message that does not match ──
+  function applySearch(q) {
+    const needle = q.trim().toLowerCase();
+    let hits = 0;
+    for (const n of el.msgs.querySelectorAll('.msg')) {
+      if (!needle) { n.hidden = false; continue; }
+      if (n.classList.contains('day')) { n.hidden = true; continue; }
+      const ok = (n.querySelector('.txt, .sys-pill b, .xf-file b')?.textContent || '').toLowerCase().includes(needle);
+      n.hidden = !ok; if (ok) hits++;
+    }
+    const c = el.search.querySelector('.ts-count'); if (c) c.textContent = needle ? `${hits} found` : '';
+  }
+  function openSearch() {
+    el.search.hidden = false;
+    const input = h('input.field', { type: 'search', placeholder: 'Search this chat', 'aria-label': 'Search this chat', oninput: () => applySearch(input.value) });
+    el.search.replaceChildren(input, h('span.ts-count', { 'aria-live': 'polite' }), h('button.iconbtn', { type: 'button', 'aria-label': 'Close search', onclick: closeSearch, html: icon('x', 's') }));
+    input.focus();
+  }
+  function closeSearch() { if (el.search.hidden) return; el.search.hidden = true; el.search.replaceChildren(); applySearch(''); }
+
   async function timeline(id) {
     const items = [];
     for (const m of await chat.history(id)) items.push({ at: m.at, m });
@@ -353,6 +390,8 @@ export function mount(root) {
     [el.head, el.msgs, el.form, el.stripCv].forEach(n => { n.hidden = !id; });
     if (!id || !p) { renderList(); return; }
     chat.open = id; chat.markRead(id);
+    clearReply(); closeSearch();
+    el.input.value = chat.draft(id); autosize();
     paintHead();
     el.msgs.innerHTML = '';
     let prev = null;
@@ -385,20 +424,20 @@ export function mount(root) {
     el.head.append(
       h('button.iconbtn.back', { 'aria-label': 'Back to conversations', onclick: back, html: icon('chevron-left') }),
       h('div', { html: mark(current, p.kind, 42) }),
-      h('div.grow-t', { html: `<b>${esc(p.name)}</b><small class="${typing ? 'typing' : ''}">${typing ? 'typing…' : live ? 'Connected' : 'Offline'}</small>` }),
+      h('div.grow-t', { html: `<b>${esc(p.name)}</b><small class="${typing ? 'typing' : ''}">${typing ? 'typing…' : live ? 'Connected' : 'Offline'}${chat.isMuted(current) && !typing ? ' · Muted' : ''}</small>` }),
       h('button.iconbtn', { 'aria-label': 'Voice call', disabled: !live, onclick: () => import('./call.js').then(m => m.startCall(current, false)), html: icon('phone') }),
       h('button.iconbtn', { 'aria-label': 'Video call', disabled: !live, onclick: () => import('./call.js').then(m => m.startCall(current, true)), html: icon('video') }),
-      h('button.iconbtn', { 'aria-label': 'More options', 'aria-haspopup': 'menu', onclick: e => { const r = e.currentTarget.getBoundingClientRect(); showMenu([['Select messages', 'circle-check', () => startSelect()], ['Clear chat', 'trash-2', confirmClear, true]], r.right - 190, r.bottom + 6); }, html: icon('ellipsis') }),
+      h('button.iconbtn', { 'aria-label': 'More options', 'aria-haspopup': 'menu', onclick: e => { const r = e.currentTarget.getBoundingClientRect(); showMenu([['Search in chat', 'search', openSearch], [chat.isMuted(current) ? 'Unmute notifications' : 'Mute notifications', chat.isMuted(current) ? 'bell' : 'bell-off', () => { chat.setMuted(current, !chat.isMuted(current)); toast(chat.isMuted(current) ? 'Muted. You will still see unread counts.' : 'Notifications on', { ico: chat.isMuted(current) ? 'bell-off' : 'bell' }); paintHead(); }], ['Select messages', 'circle-check', () => startSelect()], ['Clear chat', 'trash-2', confirmClear, true]], r.right - 190, r.bottom + 6); }, html: icon('ellipsis') }),
     );
   }
 
   function updateState() {
     if (!current) return;
     const live = isLive(current);
-    el.input.disabled = !live; el.send.disabled = !live; el.attach.disabled = !live;
+    el.input.disabled = false; el.send.disabled = false; el.attach.disabled = !live;          // you can always write; messages wait and go out when they are back
     el.notice.hidden = live;
     const name = peerOf(current)?.name || 'this device';
-    el.notice.textContent = `${name} is offline. Sending needs a live connection.`;
+    el.notice.textContent = `${name} is offline. Messages you write now will send when they are back. Files need a live connection.`;
     ambient.setLive(live);
     strip.set(live ? [{ id: current, state: 'connected' }] : [], new Map());
     paintHead();
@@ -408,11 +447,12 @@ export function mount(root) {
     e.preventDefault();
     const text = el.input.value;
     if (!current || !text.trim()) return;
-    chat.send(current, text);
+    chat.send(current, text, replyTo);
+    clearReply(); chat.setDraft(current, '');
     el.input.value = ''; autosize();
   });
   el.input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); el.form.requestSubmit(); } });
-  el.input.addEventListener('input', () => { autosize(); if (current) chat.notifyTyping(current); });
+  el.input.addEventListener('input', () => { autosize(); if (current) { chat.notifyTyping(current); chat.setDraft(current, el.input.value); } });
   const autosize = () => { el.input.style.height = 'auto'; el.input.style.height = Math.min(140, el.input.scrollHeight) + 'px'; };
   el.attach.addEventListener('click', () => {
     const pick = document.getElementById('filePick');

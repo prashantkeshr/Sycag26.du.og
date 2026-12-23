@@ -156,6 +156,7 @@ xfer.on('incoming', rec => {
 // A message from anywhere (text, clipboard, a text sent as a transfer) alerts you and links to the chat.
 chat.on('message', m => {
   if (m.dir !== 'in' || m.kind === 'call' || viewingChat(m.peer)) return;
+  if (chat.isMuted(m.peer)) return;
   sounds.message();
   attention(`Message from ${nameOfPeer(m.peer)}`, m.text.slice(0, 80), `#/chat/${m.peer}`);
   toast(`${nameOfPeer(m.peer)}: ${m.text.slice(0, 70)}`, { ico: 'message-square', ms: 6000, action: { label: 'Open', fn: () => openChat(m.peer) } });

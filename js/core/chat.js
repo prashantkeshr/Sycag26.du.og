@@ -1,4 +1,4 @@
-import { Emitter, uid } from './util.js';
+import { Emitter, uid, ls } from './util.js';
 import { store } from '../store.js';
 import { extractUrl, fetchPreview, cleanPreview } from './linkpreview.js';
 
@@ -20,24 +20,59 @@ export class ChatManager extends Emitter {
       else if (m.t === 'typing') this._typing(id);
       else if (m.t === 'chat-del') this._remoteDelete(id, m);
       else if (m.t === 'chat-lp') this._remotePreview(id, m);
+      else if (m.t === 'chat-ack') this._acked(id, m);
     });
+    hub.on('link:state', (id, s) => { if (s === 'connected') { this.flush(id); setTimeout(() => this.flush(id), 1500); } });       // messages written while the device was away go out now
   }
+
+  // Muted chats still count as unread but make no sound and show no notification.
+  isMuted(id) { return !!(ls.get('mutedChats') || {})[id]; }
+  setMuted(id, on) { const m = { ...(ls.get('mutedChats') || {}) }; if (on) m[id] = 1; else delete m[id]; ls.set('mutedChats', m); this.emit('muted', id); }
+
+  // A half-written message is kept for each conversation until it is sent.
+  draft(id) { return (ls.get('drafts') || {})[id] || ''; }
+  setDraft(id, text) { const d = { ...(ls.get('drafts') || {}) }; if (text) d[id] = text.slice(0, 8000); else delete d[id]; ls.set('drafts', d); }
 
   // True only while that conversation is actually on screen.
   viewing(id) { return this.open === id && location.hash === `#/chat/${id}` && !document.hidden; }
 
   async history(peerId) { return store.all('chat', 'peer', peerId); }
 
-  send(peerId, text) {
+  // `reply` is { id, text, mine }: the message being answered, and whether you wrote it.
+  send(peerId, text, reply = null) {
     text = text.trim().slice(0, 8000);
     if (!text) return null;
     const msg = { id: uid(8), peer: peerId, dir: 'out', text, at: Date.now() };
-    const ok = this.hub.sendCtl(peerId, { t: 'chat', id: msg.id, text, at: msg.at });
-    msg.failed = !ok;
+    if (reply?.id) msg.reply = { id: String(reply.id), text: String(reply.text || '').slice(0, 140), who: reply.mine ? 'you' : 'them' };
+    const ok = this.hub.sendCtl(peerId, this._wire(msg));
+    if (!ok) msg.queued = true;                 // not connected right now: it goes out as soon as the device is back
     store.put('chat', msg);
     this.emit('message', msg);
     this._preview(msg);
     return msg;
+  }
+
+  _wire(msg) {
+    const w = { t: 'chat', id: msg.id, text: msg.text, at: msg.at };
+    if (msg.reply) w.re = { id: msg.reply.id, t: msg.reply.text, o: msg.reply.who === 'you' ? 1 : 0 };    // o: the quoted message was written by the sender
+    return w;
+  }
+
+  async flush(peerId) {
+    for (const m of (await this.history(peerId)).filter(x => x.dir === 'out' && x.queued).sort((a, b) => a.at - b.at)) {
+      if (!this.hub.sendCtl(peerId, this._wire(m))) return;
+      delete m.queued;
+      await store.put('chat', m);
+      this.emit('updated', m);
+    }
+  }
+
+  async _acked(from, m) {
+    const row = (await this.history(from)).find(x => x.id === String(m.id));
+    if (!row || row.dir !== 'out' || row.delivered) return;
+    row.delivered = true; delete row.queued;
+    await store.put('chat', row);
+    this.emit('updated', row);
   }
 
   // Adds a line to the conversation without sending anything: text that arrived as a transfer,
@@ -89,6 +124,8 @@ export class ChatManager extends Emitter {
 
   _receive(id, m) {
     const msg = { id: String(m.id), peer: id, dir: 'in', text: String(m.text || '').slice(0, 8000), at: Date.now() };
+    if (m.re && typeof m.re === 'object' && m.re.id) msg.reply = { id: String(m.re.id), text: String(m.re.t || '').slice(0, 140), who: m.re.o ? 'them' : 'you' };
+    this.hub.sendCtl(id, { t: 'chat-ack', id: msg.id });                  // tells the sender it arrived (the two ticks)
     clearTimeout(this.typing.get(id)); this.typing.delete(id);
     store.put('chat', msg);
     if (!this.viewing(id)) this.unread.set(id, (this.unread.get(id) || 0) + 1);
