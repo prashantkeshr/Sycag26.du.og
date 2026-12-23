@@ -85,7 +85,7 @@ if (sw) {
 const cb = document.querySelector('.clip-btn');
 if (cb) {
   const html = cb.innerHTML; cb.tabIndex = 0; cb.setAttribute('role', 'button');
-  const go = () => { cb.classList.add('sent'); cb.innerHTML = '<svg class="i"><use href="#i-check"/></svg>Sent to Poco phone'; setTimeout(() => { cb.classList.remove('sent'); cb.innerHTML = html; }, 1800); };
+  const go = () => { cb.classList.add('sent'); cb.innerHTML = '<svg class="i"><use href="#i-check"/></svg>Sent to Shiva phone'; setTimeout(() => { cb.classList.remove('sent'); cb.innerHTML = html; }, 1800); };
   cb.addEventListener('click', go); cb.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
 }
 const tile = document.querySelector('.mock-call .cw-meta span:nth-child(2)');
