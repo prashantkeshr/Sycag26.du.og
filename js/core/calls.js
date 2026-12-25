@@ -81,6 +81,53 @@ export class CallManager extends Emitter {
   setMuted(v) { const c = this.call; if (!c) return; c.muted = v; c.local.getAudioTracks().forEach(t => { t.enabled = !v; }); this.emit('update', c); }
   setCamera(v) { const c = this.call; if (!c || !c.video) return; c.camOff = !v; c.local.getVideoTracks().forEach(t => { t.enabled = v; }); this.emit('update', c); }
 
+  // Phones usually have a front and a back camera; a laptop may have one or several. The call screen shows a flip button only when there is something to flip to.
+  async _probeCams(c) {
+    try {
+      const track = c.local?.getVideoTracks()[0]; if (!track) { c.camCount = 0; return; }
+      const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      const fm = track.getSettings().facingMode;
+      c.facing = fm || 'user';
+      c.camCount = cams.length > 1 ? cams.length : (fm && /android|iphone|ipad/i.test(navigator.userAgent) ? 2 : cams.length);
+      this.emit('update', c);
+    } catch { /* names are hidden until permission is granted; keep the button off */ }
+  }
+
+  // Flips between the front and back camera, or steps through the cameras on a computer, without interrupting the call.
+  async switchCamera() {
+    const c = this.call; if (!c || !c.video || c.switching) return;
+    const old = c.local?.getVideoTracks()[0]; if (!old) return;
+    const pc = this.hub.linkTo(c.peer)?.pc; if (!pc) return;
+    const cur = old.getSettings();
+    let pick;
+    if (cur.facingMode) pick = { facingMode: { exact: cur.facingMode === 'environment' ? 'user' : 'environment' } };
+    else {
+      const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      if (cams.length < 2) { this.emit('error', 'This device has only one camera.'); return; }
+      const i = cams.findIndex(d => d.deviceId === cur.deviceId);
+      pick = { deviceId: { exact: cams[(i + 1) % cams.length].deviceId } };
+    }
+    c.switching = true;
+    const sender = pc.getSenders().find(s => s.track === old);
+    old.stop();                                  // many phones cannot open two cameras at once
+    const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { ...size, ...pick } }); }
+    catch {
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: { ...size, deviceId: cur.deviceId ? { exact: cur.deviceId } : undefined } }); }       // put the old one back
+      catch { c.switching = false; this.emit('error', 'The camera stopped working. Turn the camera off and on to restart it.'); return; }
+      this.emit('error', 'Could not switch to the other camera.');
+    }
+    if (this.call !== c) { stream.getTracks().forEach(t => t.stop()); return; }
+    const next = stream.getVideoTracks()[0];
+    next.enabled = !c.camOff;
+    if (sender) await sender.replaceTrack(next).catch(() => {});
+    c.local.removeTrack(old); c.local.addTrack(next);
+    c.facing = next.getSettings().facingMode || 'user';
+    c.switching = false;
+    this.emit('update', c);
+  }
+
   // Turns a voice call into a video call (or adds your camera to a call where only they sent video).
   async enableCamera() {
     const c = this.call;
@@ -93,6 +140,7 @@ export class CallManager extends Emitter {
     const track = cam.getVideoTracks()[0];
     c.local.addTrack(track); pc.addTrack(track, c.local);
     c.video = true; c.camOff = false;
+    this._probeCams(c);
     this.hub.sendCtl(c.peer, { t: 'call-video', id: c.id });
     this.emit('update', c);
   }
@@ -140,6 +188,7 @@ export class CallManager extends Emitter {
         this.emit('error', e.name === 'NotReadableError' ? 'The camera is in use by another app, so this is a voice call.' : 'No camera was found, so this is a voice call.');
       } else throw e;
     }
+    this._probeCams(c);
   }
 
   _attach(c) {

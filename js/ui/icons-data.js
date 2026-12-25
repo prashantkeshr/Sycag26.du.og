@@ -106,5 +106,6 @@ export const ICONS = {"clipboard-check":"<rect width=\"8\" height=\"4\" x=\"8\" 
 "clock":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <polyline points=\"12 6 12 12 16 14\" />",
 "check-check":"<path d=\"M18 6 7 17l-5-5\" /> <path d=\"m22 10-7.5 7.5L13 16\" />",
 "reply":"<polyline points=\"9 17 4 12 9 7\" /> <path d=\"M20 18v-2a4 4 0 0 0-4-4H4\" />",
+"switch-camera":"<path d=\"M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5\" /> <path d=\"M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" /> <path d=\"m18 22-3-3 3-3\" /> <path d=\"m6 2 3 3-3 3\" />",
 "x":"<path d=\"M18 6 6 18\" /> <path d=\"m6 6 12 12\" />",
 "zap":"<path d=\"M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z\" />"};

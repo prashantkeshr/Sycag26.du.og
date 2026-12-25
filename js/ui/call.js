@@ -149,6 +149,7 @@ export function initCalls() {
     const k = e.key.toLowerCase();
     if (k === 'm') { calls.setMuted(!c.muted); e.preventDefault(); }
     else if (k === 'v' && c.local?.getVideoTracks().length) { calls.setCamera(c.camOff); e.preventDefault(); }
+    else if (k === 'c' && c.camCount > 1 && c.local?.getVideoTracks().length) { calls.switchCamera(); e.preventDefault(); }
     else if (k === 'f' && !mini && root?.requestFullscreen) { toggleFullscreen(); e.preventDefault(); }
     else if (k === 'escape' && !document.fullscreenElement && !mini) { mini = true; render(); }
   });
@@ -168,6 +169,7 @@ export function initCalls() {
         h('div.pop-actions', null,
           b(c.muted ? 'mic-off' : 'mic', c.muted ? 'Unmute' : 'Mute', () => calls.setMuted(!c.muted), '', c.muted),
           hasCam && b(c.camOff ? 'video-off' : 'video', c.camOff ? 'Turn camera on' : 'Turn camera off', () => calls.setCamera(c.camOff), '', c.camOff),
+          hasCam && !c.camOff && c.camCount > 1 && b('switch-camera', 'Switch camera', () => calls.switchCamera()),
           b('external-link', 'Bring the call back to the page', () => pw.close()),
           b('phone-off', 'End call', () => calls.end(), '.end'))));
     v.play?.().catch(() => {}); bd.play?.().catch(() => {});
@@ -242,7 +244,7 @@ export function initCalls() {
     if (c.remoteScreen) tiles.push({ key: 'screen', stream: c.remoteScreen, label: `${name}’s screen` });
     if (remoteCam) tiles.push({ key: 'cam', stream: remoteCam, label: name });
     const hasRemoteVideo = tiles.length > 0;
-    if (hasCam && !c.camOff) tiles.push({ key: 'me', stream: c.local, label: 'You', mirror: true });
+    if (hasCam && !c.camOff) tiles.push({ key: 'me', stream: c.local, label: 'You', mirror: c.facing !== 'environment' });
     if (c.remoteScreen && !hadScreen) spot = 'screen';           // a screen that has just started sharing takes the big view
     hadScreen = !!c.remoteScreen;
     const voiceOnly = !hasRemoteVideo;
@@ -310,6 +312,7 @@ export function initCalls() {
       btn(c.muted ? 'mic-off' : 'mic', c.muted ? 'Unmute' : 'Mute', c.muted, () => calls.setMuted(!c.muted)),
       hasCam ? btn(c.camOff ? 'video-off' : 'video', c.camOff ? 'Turn camera on' : 'Turn camera off', c.camOff, () => calls.setCamera(c.camOff))
         : c.status === 'active' && btn('video', c.video ? 'Turn camera on' : 'Switch to video call', false, () => calls.enableCamera()),
+      hasCam && !c.camOff && c.camCount > 1 && btn('switch-camera', 'Switch camera', false, () => calls.switchCamera()),
       c.status === 'active' && menuBtn(btn('volume-2', 'Sound and microphone', menuOpen === 'sound', () => toggleMenu('sound')), 'sound'),
       c.status === 'active' && calls.canShareScreen && btn('monitor-up', c.screen ? 'Stop sharing' : 'Share screen', c.screen, () => calls.toggleScreen()),
       c.status === 'active' && menuBtn(btn('ellipsis', 'More options', menuOpen === 'more', () => toggleMenu('more')), 'more'),
