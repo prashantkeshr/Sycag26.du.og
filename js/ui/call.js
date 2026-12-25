@@ -36,6 +36,9 @@ export function initCalls() {
   const audioEl = h('audio', { autoplay: true }); audioEl.style.display = 'none'; document.body.append(audioEl);
   const MINI_SIZES = [['s', 150], ['m', 210], ['l', 300]];
   let miniCorner = ls.get('miniCorner') || 'br', miniSize = ls.get('miniSize') || 'm', dragged = false;
+  // Your own picture floats over the call. It can be dragged to any corner and resized, and it remembers both.
+  let dockCorner = ls.get('dockCorner') || 'br', dockW = Number(ls.get('dockW')) || 0, dockBusy = false, dockDirty = false, dockMoved = false, dockPlace = null;
+  const DOCK_STEPS = [112, 168, 240, 330];
   let mini = false, refit = null, spot = '', hadScreen = false, fitMode = 'fit', menuOpen = '', idle = false, idleT = 0, pw = null, popRoot = null, devices = { inputs: [], outputs: [] };
 
   function bindAudio(c) {
@@ -213,7 +216,81 @@ export function initCalls() {
     addEventListener('pointerup', end); addEventListener('pointercancel', end);
   }
 
+  // ── The floating picture: drag to a corner, resize with the grip or by pinching ──
+  function setupDock(dock) {
+    const stage = dock.parentElement;
+    const margins = () => innerWidth < 640 ? { t: 64, b: 104, s: 12 } : { t: 76, b: 116, s: 18 };
+    const place = (animate = false) => {
+      if (!dock.isConnected) return;
+      const s = stage.getBoundingClientRect(), d = dock.getBoundingClientRect(), m = margins();
+      const x = dockCorner.endsWith('l') ? m.s : s.width - d.width - m.s, y = dockCorner.startsWith('t') ? m.t : s.height - d.height - m.b;
+      dock.classList.toggle('glide', animate);
+      dock.style.transform = `translate(${Math.max(0, x)}px, ${Math.max(0, y)}px)`;
+    };
+    dockPlace = place; place();
+    new ResizeObserver(() => { if (!dockBusy) place(); }).observe(dock);
+    for (const v of dock.querySelectorAll('video')) v.addEventListener('loadedmetadata', () => place());
+    const widthMax = () => Math.min(440, stage.getBoundingClientRect().width * .6);
+    const setW = w => { dockW = Math.round(Math.max(88, Math.min(widthMax(), w))); dock.style.width = dockW + 'px'; };
+
+    const ptrs = new Map(); let mode = '', sx = 0, sy = 0, ox = 0, oy = 0, w0 = 0, d0 = 0;
+    const end = () => {
+      if (!mode) return;
+      const was = mode; mode = ''; dockBusy = false;
+      if (was === 'move') {
+        const s = stage.getBoundingClientRect(), d = dock.getBoundingClientRect();
+        dockCorner = (d.top + d.height / 2 < s.top + s.height / 2 ? 't' : 'b') + (d.left + d.width / 2 < s.left + s.width / 2 ? 'l' : 'r');
+        ls.set('dockCorner', dockCorner);
+        dock.className = dock.className.replace(/dk-\w\w/, 'dk-' + dockCorner); dock.classList.remove('dragging');
+        place(true);
+      } else if (was === 'size' || was === 'pinch') { ls.set('dockW', dockW); dock.classList.remove('sizing'); place(); }
+      if (dockDirty) { dockDirty = false; setTimeout(render, 0); }
+    };
+    dock.addEventListener('pointerdown', e => {
+      if (e.target.closest('.dock-grip')) return;
+      if (!mode) ptrs.clear();                                   // a release that never arrived must not turn the next drag into a pinch
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      addEventListener('pointerup', up, { once: true }); addEventListener('pointercancel', up, { once: true });
+      if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); w0 = dock.getBoundingClientRect().width; mode = 'pinch'; dockBusy = true; dock.classList.add('sizing'); dock.classList.remove('glide'); return; }
+      const r = dock.getBoundingClientRect(); sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top; mode = 'pre';
+    });
+    dock.addEventListener('pointermove', e => {
+      if (!ptrs.has(e.pointerId)) return;
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      if (mode === 'pinch' && ptrs.size >= 2) { const [a, b] = [...ptrs.values()]; setW(w0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / Math.max(1, d0)); place(); return; }
+      if (mode === 'pre' && Math.hypot(e.clientX - sx, e.clientY - sy) > 7) { mode = 'move'; dockBusy = true; dockMoved = true; try { dock.setPointerCapture?.(e.pointerId); } catch { /* not an active pointer */ } dock.classList.add('dragging'); dock.classList.remove('glide'); }
+      if (mode === 'move') {
+        const s = stage.getBoundingClientRect(), d = dock.getBoundingClientRect();
+        const x = Math.max(0, Math.min(s.width - d.width, ox - s.left + e.clientX - sx)), y = Math.max(0, Math.min(s.height - d.height, oy - s.top + e.clientY - sy));
+        dock.style.transform = `translate(${x}px, ${y}px)`;
+      }
+    });
+    const up = e => { ptrs.delete(e.pointerId); if (mode === 'pinch') { if (ptrs.size < 2) { dockMoved = true; end(); } return; } if (mode === 'pre') { mode = ''; return; } if (!ptrs.size) end(); };
+    dock.addEventListener('pointerup', up); dock.addEventListener('pointercancel', up);
+
+    const grip = dock.querySelector('.dock-grip');
+    grip.addEventListener('pointerdown', e => {
+      e.stopPropagation(); e.preventDefault(); try { grip.setPointerCapture(e.pointerId); } catch { /* not an active pointer */ }
+      sx = e.clientX; sy = e.clientY; w0 = dock.getBoundingClientRect().width; mode = 'size-pre'; dockBusy = true;
+    });
+    grip.addEventListener('pointermove', e => {
+      if (mode !== 'size-pre' && mode !== 'size') return;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (mode === 'size-pre' && Math.hypot(dx, dy) < 4) return;
+      mode = 'size'; dock.classList.add('sizing'); dock.classList.remove('glide');
+      const sign = (dockCorner.endsWith('r') ? -1 : 1) * dx + (dockCorner.startsWith('b') ? -1 : 1) * dy;      // dragging away from the anchored corner makes it bigger
+      setW(w0 + sign * .9); place();
+    });
+    grip.addEventListener('pointerup', () => {
+      if (mode === 'size-pre') { const i = DOCK_STEPS.findIndex(s => s > dock.getBoundingClientRect().width + 4); setW(DOCK_STEPS[i < 0 ? 0 : i]); ls.set('dockW', dockW); mode = ''; dockBusy = false; place(true); if (dockDirty) { dockDirty = false; setTimeout(render, 0); } return; }
+      end();
+    });
+    grip.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const i = DOCK_STEPS.findIndex(s => s > dock.getBoundingClientRect().width + 4); setW(DOCK_STEPS[i < 0 ? 0 : i]); ls.set('dockW', dockW); place(true); } });
+  }
+  addEventListener('resize', () => dockPlace?.());
+
   function render() {
+    if (dockBusy) { dockDirty = true; return; }               // a drag is in progress; repaint when it ends
     const c = calls.active;
     if (!c) { callSession(false); root?.remove(); root = null; setTone(''); wasActive = false; menuOpen = ''; idle = false; clearTimeout(idleT); idleT = 0; clearTimeout(menuTimer); pw?.close(); pw = popRoot = null; fitMode = 'fit'; spot = ''; hadScreen = false; mini = false; if (document.pictureInPictureElement) document.exitPictureInPicture?.().catch(() => {}); audioEl.srcObject = null; clearInterval(tick); document.body.classList.remove('in-call'); return; }
     document.body.classList.add('in-call');
@@ -244,11 +321,11 @@ export function initCalls() {
     if (c.remoteScreen) tiles.push({ key: 'screen', stream: c.remoteScreen, label: `${name}’s screen` });
     if (remoteCam) tiles.push({ key: 'cam', stream: remoteCam, label: name });
     const hasRemoteVideo = tiles.length > 0;
-    if (hasCam && !c.camOff) tiles.push({ key: 'me', stream: c.local, label: 'You', mirror: c.facing !== 'environment' });
+    if (hasCam) tiles.push({ key: 'me', stream: c.local, label: 'You', mirror: c.facing !== 'environment', off: !!c.camOff });
     if (c.remoteScreen && !hadScreen) spot = 'screen';           // a screen that has just started sharing takes the big view
     hadScreen = !!c.remoteScreen;
     const voiceOnly = !hasRemoteVideo;
-    const big = hasRemoteVideo ? (tiles.find(x => x.key === spot) || tiles[0]) : null;
+    const big = hasRemoteVideo ? (tiles.find(x => x.key === spot && !x.off) || tiles[0]) : null;
     const small = tiles.filter(x => x !== big);
 
     const main = h('video.call-main' + (big?.mirror ? '.mirror' : ''), { autoplay: true, playsinline: true });
@@ -296,7 +373,10 @@ export function initCalls() {
 
     const thumbs = small.map(x => {
       const v = h('video', { autoplay: true, playsinline: true }); v.muted = true; v.srcObject = x.stream;
-      return h('button.call-thumb' + (x.mirror ? '.mirror' : ''), { 'aria-label': `Show ${x.label} large`, title: `Show ${x.label} large`, onclick: () => { spot = x.key; render(); } }, v, h('span', null, x.label));
+      return h('div.call-thumb' + (x.mirror ? '.mirror' : '') + (x.off ? '.off' : '') + (x.key === 'me' ? '.me' : ''), { role: 'button', tabindex: x.off ? '-1' : '0', 'aria-label': x.off ? 'Your camera is off' : `Show ${x.label} large`, title: x.off ? 'Your camera is off' : `Tap to show ${x.label} large. Drag to move.`,
+        onclick: () => { if (dockMoved) { dockMoved = false; return; } if (!x.off) { spot = x.key; render(); } },
+        onkeydown: e => { if ((e.key === 'Enter' || e.key === ' ') && !x.off) { e.preventDefault(); spot = x.key; render(); } } },
+        v, x.off ? h('div.thumb-off', { html: `${icon('video-off')}<small>Camera off</small>` }) : null, h('span', null, x.label));
     });
 
     const lk = hub.linkTo(c.peer), weak = c.status === 'active' && lk?.state === 'unstable';
@@ -329,13 +409,14 @@ export function initCalls() {
     root.append(...[
       h('div.call-stage', null,
         voiceOnly ? h('div.call-avatar.big', { html: mark(c.peer, kindOf(c.peer), 132) }) : [backdrop, main],
-        thumbs.length ? h('div.call-thumbs', null, ...thumbs) : null,
+        thumbs.length ? h('div.call-thumbs.dk.dk-' + dockCorner, { style: dockW ? `width:${dockW}px` : '' }, ...thumbs, h('button.dock-grip', { type: 'button', 'aria-label': 'Resize your picture. Drag, or press Enter to step through sizes.', title: 'Drag to resize' })) : null,
       ),
       h('header.call-head', null, h('button.iconbtn.call-min', { 'aria-label': 'Minimise the call', title: 'Minimise the call (keeps going while you use the app)', onclick: () => { mini = true; menuOpen = ''; render(); }, html: icon('chevron-down') }), h('b', null, name), timer, qual, big && tiles.length > 1 ? h('span.badge', null, big.label) : null, c.screen ? h('span.badge', null, 'Sharing your screen') : null),
       menuOpen === 'sound' ? audioMenu() : menuOpen === 'more' ? moreMenu() : null,
       controls,
     ].filter(Boolean));
     applyFit();
+    const dock = root.querySelector('.call-thumbs'); if (dock) setupDock(dock); else dockPlace = null;
     if (big) main.play?.().catch(() => {});
     clearInterval(tick);
     if (c.status === 'active') tick = setInterval(() => { const t = root?.querySelector('.call-time'); if (t && calls.active) t.textContent = fmt(Date.now() - calls.active.startedAt); }, 1000);

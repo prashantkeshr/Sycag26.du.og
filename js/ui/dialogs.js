@@ -1,6 +1,6 @@
 import { hub, xfer, settings, spaces, bus } from '../app.js';
 import { ls } from '../core/util.js';
-import { shareLink, formatCode, parseCode } from '../core/crypto.js';
+import { shareLink, formatCode, parseCode, chatFromText } from '../core/crypto.js';
 import { formatBytes } from '../core/util.js';
 import { trust } from '../core/trust.js';
 import { h, icon, esc, dialog, toast, copyText, fileIcon } from './dom.js';
@@ -16,11 +16,28 @@ export function qrSvg(text, level = 'M') {
   return qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
 }
 
+// Opening a link or QR made from a chat leads straight into that chat once the other device has been found.
+let landing = null;
+export const setLanding = id => { landing = id || null; };
+export function landInChat(id) {
+  if (!id || id === hub.me.id) return;
+  const go = () => { location.hash = `#/chat/${id}`; };
+  if (hub.peers.has(id)) { go(); return; }
+  toast('Connecting. You will land in the chat as soon as the device is found.', { ico: 'message-square', ms: 5000 });
+  let off = [], timer = 0;
+  const stop = () => { off.forEach(f => f()); clearTimeout(timer); };
+  const check = p => { if (p?.id === id) { stop(); go(); } };
+  off = [hub.on('peer:add', check), hub.on('peer:update', check)];
+  timer = setTimeout(stop, 60000);
+}
+
 export async function joinWithCode(code, name = 'My devices') {
-  if (spaces.find(code)) { toast('You are already in this space', { ico: 'info' }); return; }
+  const land = landing; landing = null;
+  if (spaces.find(code)) { toast('You are already in this space', { ico: 'info' }); landInChat(land); return; }
   bus.emit('joining', code);                   // the dashboard shows progress at once, before the codes are even derived
   await spaces.add(code, name);
   toast(`Joined ${formatCode(code)}. Looking for devices…`, { ico: 'link' });
+  landInChat(land);
 }
 
 // ───────────────────────── Pairing card (stage + dialog) ─────────────────────────
@@ -76,6 +93,7 @@ function loadJsQR() {
 
 function codeFromScan(text) {
   const m = /#\/join\/([A-Za-z0-9-]+)/.exec(text);
+  if (m) setLanding(chatFromText(text));
   return parseCode(m ? m[1] : text);
 }
 

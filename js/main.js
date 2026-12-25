@@ -4,13 +4,13 @@ import { LinkStrip, refreshPalette } from './ui/fields.js';
 import { installSprite, icon, esc, h, toast, copyText } from './ui/dom.js';
 import { mark } from './ui/marks.js';
 import { initSend } from './ui/send.js';
-import { openPairDialog, showIncoming, joinWithCode, autoDevices } from './ui/dialogs.js';
+import { openPairDialog, showIncoming, joinWithCode, autoDevices, setLanding } from './ui/dialogs.js';
 import { fileLabel } from './ui/convo.js';
 import { activityMap } from './ui/uistate.js';
 import { saveReceived, saveZip, zippable } from './ui/save.js';
 import { sounds } from './ui/sound.js';
 import { notify } from './ui/notify.js';
-import { formatCode, codeFromLocation } from './core/crypto.js';
+import { formatCode, codeFromLocation, chatFromText } from './core/crypto.js';
 import { trust } from './core/trust.js';
 import { store } from './store.js';
 import { sweepStaleDownloads } from './core/sinks.js';
@@ -64,12 +64,13 @@ async function route() {
 }
 
 async function handleJoin() {
-  const code = codeFromLocation();
+  const code = codeFromLocation(), target = chatFromText(location.hash);
   history.replaceState(null, '', location.pathname + location.search + '#/send');
   route();                                              // the dashboard comes up now; joining happens behind it
   if (!code) { toast('That link has an invalid code', { ico: 'circle-alert' }); return; }
   bus.emit('joining', code);
   await ready;                                          // identity and saved spaces first, so the link is not lost on a slow phone
+  setLanding(target);
   await joinWithCode(code);
 }
 
@@ -243,7 +244,7 @@ if ('launchQueue' in window) {
     for (const url of params.targetURLs || []) {
       try {
         const u = new URL(url);
-        const m = /#\/join\/([A-Za-z0-9-]+)/.exec(u.hash);
+        const m = /#\/join\/([A-Za-z0-9-]+(?:\/chat\/[A-Za-z0-9_-]+)?)/.exec(u.hash);
         if (m) { location.hash = `#/join/${m[1]}`; return; }
         if (u.searchParams.has('share')) { location.href = url; return; }
       } catch { /* not a URL we understand */ }

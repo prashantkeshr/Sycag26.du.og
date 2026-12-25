@@ -1,4 +1,5 @@
-import { hub, chat, xfer, known, bus } from '../app.js';
+import { hub, chat, xfer, known, bus, spaces } from '../app.js';
+import { shareLink, formatCode } from '../core/crypto.js';
 import { store } from '../store.js';
 import { h, icon, esc, toast, dialog, fileIcon, copyText } from './dom.js';
 import { formatBytes } from '../core/util.js';
@@ -6,7 +7,7 @@ import { saveReceived, saveZip, zippable } from './save.js';
 import { lastByPeer, kindOf, fileLabel, rateText, etaText } from './convo.js';
 import { mark } from './marks.js';
 import { AmbientField, LinkStrip } from './fields.js';
-import { sendFiles } from './dialogs.js';
+import { sendFiles, qrSvg, openScan, joinWithCode } from './dialogs.js';
 import { timeAgo } from './dom.js';
 import { sounds } from './sound.js';
 import { chatTheme, applyChatTheme, openChatAppearance } from './chat-theme.js';
@@ -491,6 +492,31 @@ export function mount(root) {
   }
   function flashMsg(id) { const tgt = el.msgs.querySelector(`.msg[data-id="${CSS.escape(id)}"]`); if (tgt) { tgt.scrollIntoView({ block: 'center', behavior: 'smooth' }); tgt.classList.add('flash'); setTimeout(() => tgt.classList.remove('flash'), 1400); } }
 
+  // ── More: bring another device into this chat with a QR code or a link ──
+  function inviteLink() {
+    const space = spaces.invite;
+    return space ? { link: shareLink(space.code, hub.me.id), code: space.code } : null;
+  }
+  function openInvite() {
+    const inv = inviteLink(); if (!inv) { toast('Pairing is not ready yet. Try again in a moment.', { ico: 'info' }); return; }
+    const canShare = typeof navigator.share === 'function';
+    dialog({ title: 'Connect another device', body: h('div.qr-big', null,
+      h('div.qr', { html: qrSvg(inv.link) }),
+      h('div.code', null, formatCode(inv.code)),
+      h('p.muted', null, `Scan this with another device, or send it the link. It joins your devices and opens a chat with ${hub.me.name}.`),
+      h('div.actions', { style: 'justify-content:center;flex-wrap:wrap' },
+        h('button.btn.sm', { onclick: () => copyText(inv.link, 'Link copied'), html: `${icon('link', 's')}Copy link` }),
+        canShare && h('button.btn.sm', { onclick: () => navigator.share({ title: 'Dhurta Sync', text: `Chat with me on Dhurta Sync`, url: inv.link }).catch(() => {}), html: `${icon('share-2', 's')}Share` }))) });
+  }
+  function openMore() {
+    const row = (ico, title, sub, fn) => h('button.dev-row', { type: 'button', onclick: () => { d.close(); fn(); }, html: `<span class="mark" style="--sz:40px;border-radius:12px">${icon(ico)}</span><span class="grow-t"><b>${title}</b><small>${sub}</small></span>` });
+    const d = dialog({ title: 'More', body: h('div.dev-list', null,
+      row('qr-code', 'Connect another device', 'Show a QR code that opens this chat on the device that scans it', openInvite),
+      row('link', 'Copy the chat link', 'Anyone you send it to joins your devices and lands in this chat', () => { const i = inviteLink(); if (i) copyText(i.link, 'Link copied'); else toast('Pairing is not ready yet.', { ico: 'info' }); }),
+      typeof navigator.share === 'function' && row('share-2', 'Share the chat link', 'Send it through another app', () => { const i = inviteLink(); if (i) navigator.share({ title: 'Dhurta Sync', text: 'Chat with me on Dhurta Sync', url: i.link }).catch(() => {}); }),
+      row('scan-line', 'Scan a code', 'Join another device by scanning its QR code', () => openScan(joinWithCode))) });
+  }
+
   function openTtl() {
     const opts = [[0, 'Off'], [864e5, '24 hours'], [6048e5, '7 days'], [7776e6, '90 days']];
     const cur = chat.ttl(current);
@@ -591,6 +617,7 @@ export function mount(root) {
         [chat.isPinned(current) ? 'Unpin chat' : 'Pin chat to the top', 'pin', () => { chat.setPinned(current, !chat.isPinned(current)); }],
         [chat.isArchived(current) ? 'Move out of archive' : 'Archive chat', 'archive', () => { const on = !chat.isArchived(current); chat.setArchived(current, on); toast(on ? 'Chat archived. It comes back when they write.' : 'Chat restored', { ico: 'archive' }); if (on) back(); }],
         [chat.ttl(current) ? 'Disappearing messages: on' : 'Disappearing messages', 'timer', openTtl],
+        ['More', 'qr-code', openMore],
         ['Wallpaper and appearance', 'palette', () => openChatAppearance({ peerId: current, name: peerOf(current)?.name, onChange: themeNow })],
         ['Clear chat', 'trash-2', confirmClear, true]], r.right - 230, r.bottom + 6); }, html: icon('ellipsis') }),
     );

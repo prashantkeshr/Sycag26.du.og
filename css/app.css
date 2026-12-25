@@ -750,3 +750,39 @@ button.member:hover { background: var(--s2); }
 .cap-tog { display: flex; gap: 10px; align-items: flex-start; font-size: var(--fs-s); color: var(--text-2); }
 .cap-tog input { margin-top: 3px; accent-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .msg, .rb, .emoji-grid .em { transition: none; } .vr-dot { animation: none; } }
+
+/* ───────────── Call window polish and the floating self-view ───────────── */
+.call-thumbs.dk { left: 0; top: 0; right: auto; bottom: auto; width: clamp(112px, 22vw, 200px); touch-action: none; user-select: none; -webkit-user-select: none; align-items: stretch; z-index: 4; will-change: transform; }
+.call-thumbs.dk.glide { transition: transform .32s cubic-bezier(.2, .9, .25, 1.1); }
+.call-thumbs.dk.dragging { cursor: grabbing; filter: drop-shadow(0 16px 30px rgba(0, 0, 0, .5)); }
+.call-thumbs.dk.dragging .call-thumb, .call-thumbs.dk.sizing .call-thumb { transform: scale(1.02); }
+.call-thumbs.dk .call-thumb { position: relative; width: 100%; padding: 0; border-radius: 18px; overflow: hidden; cursor: grab; background: #05070d; border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 12px 34px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(0, 0, 0, .35); transition: transform .15s, border-color .15s; }
+.call-thumbs.dk .call-thumb:hover { border-color: var(--accent); }
+.call-thumbs.dk .call-thumb video { display: block; width: 100%; height: auto; min-height: 60px; max-height: 34vh; object-fit: cover; }
+.call-thumbs.dk .call-thumb span { left: 8px; bottom: 8px; background: rgba(0, 0, 0, .5); backdrop-filter: blur(6px); }
+.call-thumbs.dk .call-thumb.me:not(:hover) span { opacity: 0; }
+.call-thumbs.dk .call-thumb span { transition: opacity .15s; }
+.call-thumb.off video { visibility: hidden; }
+.call-thumb .thumb-off { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; color: var(--text-2); background: linear-gradient(160deg, #141b2e, #0a0f1d); }
+.call-thumb .thumb-off small { font-size: 11px; }
+.call-thumb.off { cursor: default; }
+.dock-grip { position: absolute; z-index: 2; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .55); backdrop-filter: blur(6px); opacity: 0; transition: opacity .15s; cursor: nwse-resize; display: grid; place-items: center; touch-action: none; }
+.dock-grip::before { content: ''; width: 9px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; opacity: .9; }
+.call-thumbs.dk:hover .dock-grip, .dock-grip:focus-visible, .call-thumbs.dk.sizing .dock-grip { opacity: 1; }
+@media (hover: none) { .dock-grip { opacity: .8; } }
+.dk-br .dock-grip { top: 6px; left: 6px; cursor: nwse-resize; } .dk-br .dock-grip::before { transform: rotate(180deg); }
+.dk-bl .dock-grip { top: 6px; right: 6px; cursor: nesw-resize; } .dk-bl .dock-grip::before { transform: rotate(-135deg); }
+.dk-tr .dock-grip { bottom: 6px; left: 6px; cursor: nesw-resize; } .dk-tr .dock-grip::before { transform: rotate(45deg); }
+.dk-tl .dock-grip { bottom: 6px; right: 6px; cursor: nwse-resize; }
+.call.idle .call-thumbs.dk { opacity: 1; pointer-events: auto; }
+
+/* the control bar becomes a floating pill */
+.call:not(.ringing):not(.mini) .call-actions { justify-self: center; align-self: end; margin-bottom: max(18px, env(safe-area-inset-bottom)); padding: 9px 12px; gap: 10px; border-radius: 99px; background: rgba(12, 16, 30, .58); backdrop-filter: blur(22px) saturate(1.3); border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 14px 40px rgba(0, 0, 0, .45); max-width: calc(100vw - 20px); flex-wrap: wrap; }
+.call:not(.ringing):not(.mini) .call-actions .callbtn { width: 50px; height: 50px; background: rgba(255, 255, 255, .08); border-color: transparent; transition: transform .15s var(--ease, ease), background .15s; }
+.call:not(.ringing):not(.mini) .call-actions .callbtn:hover { background: rgba(255, 255, 255, .17); transform: translateY(-2px); }
+.call:not(.ringing):not(.mini) .call-actions .callbtn[aria-pressed='true'] { background: #fff; color: #0b1020; }
+.call:not(.ringing):not(.mini) .call-actions .callbtn.end { width: 68px; border-radius: 99px; background: #ff4d5e; color: #fff; }
+.call:not(.ringing):not(.mini) .call-actions .callbtn.end:hover { background: #ff6674; }
+.call-head { background: linear-gradient(rgba(0, 0, 0, .55), transparent); }
+@media (max-width: 640px) { .call:not(.ringing):not(.mini) .call-actions { gap: 6px; padding: 8px 10px; } .call:not(.ringing):not(.mini) .call-actions .callbtn { width: 44px; height: 44px; } .call:not(.ringing):not(.mini) .call-actions .callbtn.end { width: 60px; } }
+@media (prefers-reduced-motion: reduce) { .call-thumbs.dk.glide { transition: none; } }

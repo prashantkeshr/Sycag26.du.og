@@ -86,8 +86,14 @@ export async function verificationCode(localSdp, remoteSdp) {
   return `${s.slice(0, 3)} ${s.slice(3)}`;
 }
 
-export function shareLink(code) {
-  return `${location.origin}${location.pathname}#/join/${code}`;
+export function shareLink(code, chatId = '') {
+  return `${location.origin}${location.pathname}#/join/${code}${chatId ? `/chat/${chatId}` : ''}`;
+}
+
+// A link made from a chat also says which chat to open once the devices find each other.
+export function chatFromText(text) {
+  const m = /#\/join\/[A-Za-z0-9-]+\/chat\/([A-Za-z0-9_-]{4,64})/.exec(text || '');
+  return m ? m[1] : null;
 }
 
 export function codeFromLocation() {
