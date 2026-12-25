@@ -86,6 +86,21 @@ export class ChatManager extends Emitter {
       await store.put('chat', m);
       this.emit('updated', m);
     }
+    await this._syncPending(peerId);
+  }
+
+  // Reactions, edits and "delete for everyone" made while the device was away are sent now, straight to it.
+  async _syncPending(peerId) {
+    for (const row of await this.history(peerId)) {
+      if (row.queued) continue;
+      if (row.rxDirty) { if (!this.hub.sendCtl(peerId, { t: 'chat-react', id: row.id, e: row.reactions?.me || '' })) return; delete row.rxDirty; await store.put('chat', row); }
+      if (row.editDirty && row.dir === 'out') { if (!this.hub.sendCtl(peerId, { t: 'chat-edit', id: row.id, text: row.text })) return; delete row.editDirty; await store.put('chat', row); }
+    }
+    const all = ls.get('pendingDel') || {}, ids = all[peerId] || [];
+    if (!ids.length) return;
+    const left = ids.filter(id => !this.hub.sendCtl(peerId, { t: 'chat-del', id }));
+    const next = { ...all }; if (left.length) next[peerId] = left; else delete next[peerId];
+    ls.set('pendingDel', next);
   }
 
   async _acked(from, m) {
@@ -162,8 +177,9 @@ export class ChatManager extends Emitter {
     const row = await this._row(peerId, id); if (!row) return;
     const r = { ...(row.reactions || {}) };
     if (r.me === emoji) { delete r.me; emoji = ''; } else r.me = emoji;
-    row.reactions = r; await store.put('chat', row);
-    this.hub.sendCtl(peerId, { t: 'chat-react', id: row.id, e: emoji });
+    row.reactions = r;
+    if (this.hub.sendCtl(peerId, { t: 'chat-react', id: row.id, e: emoji })) delete row.rxDirty; else row.rxDirty = true;
+    await store.put('chat', row);
     this.emit('updated', row);
   }
   async _remoteReact(from, m) {
@@ -179,8 +195,8 @@ export class ChatManager extends Emitter {
     text = text.trim().slice(0, 8000);
     const row = await this._row(peerId, id); if (!row || row.dir !== 'out' || !text || text === row.text) return false;
     row.text = text; row.edited = true; delete row.lp;
+    if (!row.queued && !this.hub.sendCtl(peerId, { t: 'chat-edit', id: row.id, text })) row.editDirty = true; else delete row.editDirty;
     await store.put('chat', row);
-    if (!row.queued) this.hub.sendCtl(peerId, { t: 'chat-edit', id: row.id, text });
     this.emit('updated', row);
     return true;
   }
@@ -230,7 +246,9 @@ export class ChatManager extends Emitter {
     const mine = new Set((await this.history(peerId)).filter(m => m.dir === 'out').map(m => m.id));
     for (const id of ids) {
       await store.delete('chat', id);
-      if (everyone && mine.has(id)) this.hub.sendCtl(peerId, { t: 'chat-del', id });
+      if (everyone && mine.has(id) && !this.hub.sendCtl(peerId, { t: 'chat-del', id })) {
+        const all = ls.get('pendingDel') || {}; ls.set('pendingDel', { ...all, [peerId]: [...new Set([...(all[peerId] || []), id])] });
+      }
     }
     this.emit('deleted', peerId, ids);
   }

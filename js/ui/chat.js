@@ -295,12 +295,12 @@ export function mount(root) {
       items.push(['Copy', 'copy', () => copyText(m.text, 'Copied')]);
       items.push(['Forward', 'forward', () => forwardTexts([m])]);
       items.push([m.starred ? 'Remove star' : 'Star', 'star', async () => { const on = await chat.toggleStar(current, key); toast(on ? 'Starred. Find it from the star at the top of your chats.' : 'Star removed', { ico: 'star' }); }]);
-      if (out && Date.now() - m.at < EDIT_MS && (m.queued || isLive(current))) items.push(['Edit', 'pencil', () => startEdit(m)]);
+      if (out && Date.now() - m.at < EDIT_MS && true) items.push(['Edit', 'pencil', () => startEdit(m)]);
     }
     items.push(['Select', 'circle-check', () => startSelect(key)]);
     if (!busy) {
       items.push(['Delete for me', 'trash-2', () => deleteKeys([key], false), true]);
-      if (textual && out && isLive(current)) items.push(['Delete for everyone', 'trash-2', () => deleteKeys([key], true), true]);
+      if (textual && out) items.push(['Delete for everyone', 'trash-2', () => deleteKeys([key], true), true]);
     }
     showMenu(items, x, y, m ? quickBar(m) : null);
   }
@@ -318,7 +318,6 @@ export function mount(root) {
     menu?.classList.add('bar-only');
   }
   async function react(id, emoji) {
-    if (!isLive(current)) { toast('Reactions need a live connection with the device.', { ico: 'unplug' }); return; }
     await chat.react(current, id, emoji);
   }
 
@@ -374,7 +373,7 @@ export function mount(root) {
 
   function confirmDelete() {
     const keys = [...selected]; if (!keys.length) return;
-    const everyone = isLive(current) && keys.every(k => { const n = nodeOf(k); return n?.dataset.id && n.classList.contains('out') && !n.classList.contains('sys'); });
+    const everyone = keys.every(k => { const n = nodeOf(k); return n?.dataset.id && n.classList.contains('out') && !n.classList.contains('sys'); });
     const d = dialog({
       title: `Delete ${keys.length === 1 ? 'this message' : keys.length + ' messages'}?`,
       body: h('p.muted', null, 'They are removed from this device. Files you already saved to your downloads are not affected.'),
@@ -629,7 +628,7 @@ export function mount(root) {
     if (e.key === 'Enter' && !e.isComposing && ((chatTheme.get().enter && !e.shiftKey) || e.ctrlKey || e.metaKey)) { e.preventDefault(); el.form.requestSubmit(); }
     else if (e.key === 'Escape' && (replyTo || editing)) { e.preventDefault(); clearReply(); }
     else if (e.key === 'ArrowUp' && !el.input.value && current) {         // like WhatsApp Web: Up edits your last message
-      chat.history(current).then(all => { const m = [...all].reverse().find(x => x.dir === 'out' && !x.kind); if (m && Date.now() - m.at < EDIT_MS && (m.queued || isLive(current))) startEdit(m); });
+      chat.history(current).then(all => { const m = [...all].reverse().find(x => x.dir === 'out' && !x.kind); if (m && Date.now() - m.at < EDIT_MS) startEdit(m); });
     }
   });
   el.input.addEventListener('input', () => { autosize(); syncSend(); if (current) { chat.notifyTyping(current); if (!editing) chat.setDraft(current, el.input.value); } });
