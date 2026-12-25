@@ -3,6 +3,7 @@ import { trust } from '../core/trust.js';
 import { h, icon, toast } from './dom.js';
 import { mark } from './marks.js';
 import { sounds } from './sound.js';
+import { openChatAppearance } from './chat-theme.js';
 
 const THEMES = [['midnight', 'Midnight', '#070b18', '#121a33'], ['oled', 'Black', '#000000', '#0d0d10'], ['graphite', 'Graphite', '#16181c', '#23262c'], ['daylight', 'Daylight', '#f4f6fa', '#ffffff'], ['system', 'System', null, null]];
 const ACCENTS = [['cyan', '#22d3ee'], ['coral', '#ff6a45'], ['violet', '#a78bfa'], ['lime', '#a3e635'], ['amber', '#fbbf24'], ['rose', '#fb7185']];
@@ -105,6 +106,7 @@ export function mount(root) {
       row('Accent', 'Used for buttons and your own transfers.', accents),
       row('Text size', null, segment('scale', [['small', 'Small'], ['default', 'Default'], ['large', 'Large']])),
       row('Motion', 'Turn off the animated stage and link effects.', segment('motion', [['auto', 'On'], ['off', 'Off']])),
+      row('Chat appearance', 'Wallpaper, bubble colour and shape, text size and spacing for your conversations.', h('button.btn.sm', { onclick: () => openChatAppearance(), html: `${icon('palette', 's')}Customise` })),
     ),
     section('Receiving',
       row('Incoming files', 'Choose whether to confirm each transfer.', segment('autoAccept', [['ask', 'Ask me'], ['paired', 'Trusted devices'], ['always', 'Always']])),

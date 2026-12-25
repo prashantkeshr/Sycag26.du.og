@@ -5,6 +5,7 @@ import { store } from '../store.js';
 
 const kindOf = f => {
   const t = (f.type || '').toLowerCase(), n = (f.name || '').toLowerCase();
+  if (/^voice message/.test(n) && /\.(webm|ogg|m4a|mp4)$/.test(n)) return 'audio';          // voice notes recorded in chat
   if (t.startsWith('image/') || /\.(png|jpe?g|gif|webp|avif|bmp|heic)$/.test(n)) return 'image';
   if (t.startsWith('video/') || /\.(mp4|webm|mov|mkv|m4v)$/.test(n)) return 'video';
   if (t.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|aac|flac|opus)$/.test(n)) return 'audio';
